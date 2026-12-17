@@ -14851,6 +14851,35 @@ function oidcStart(provider) {
   window.location.href =
     "api/v2/oidc/" + encodeURIComponent(provider) + "/authorize";
 }
+function jellyfinSSOPlugin(method) {
+  var installing = method === "POST";
+  messageSingle(
+    "Jellyfin Plugin",
+    installing ? window.lang.translate("Installing, this can take a minute...") : window.lang.translate("Checking..."),
+    activeInfo.settings.notifications.position,
+    "#FFF",
+    "info",
+    "60000"
+  );
+  organizrAPI2(method, "api/v2/sso/jellyfin/plugin", installing ? {} : "")
+    .success(function (data) {
+      messageSingle(
+        "Jellyfin Plugin",
+        data.response.message,
+        activeInfo.settings.notifications.position,
+        "#FFF",
+        data.response.result === "success" ? "success" : "error",
+        "10000"
+      );
+    })
+    .fail(function (xhr) {
+      var msg = "Request failed";
+      try {
+        msg = JSON.parse(xhr.responseText).response.message || msg;
+      } catch (e) {}
+      messageSingle("Jellyfin Plugin", msg, activeInfo.settings.notifications.position, "#FFF", "error", "10000");
+    });
+}
 function testOIDCConnection(provider) {
   organizrAPI2(
     "GET",
