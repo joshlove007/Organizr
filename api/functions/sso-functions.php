@@ -204,6 +204,14 @@ trait SSOFunctions
 		return $token ? $header . ', Token="' . $token . '"' : $header;
 	}
 
+	public function jellyfinApiHeaders()
+	{
+		return [
+			'Authorization' => $this->jellyfinAuthorizationHeader('Organizr', $this->config['jellyfinToken']),
+			'Accept' => 'application/json',
+		];
+	}
+
 	public function buildJellyfinSSOCookies($auth, $ssoUrl)
 	{
 		$key = 'user-' . $auth['User']['Id'] . '-' . $auth['ServerId'];
