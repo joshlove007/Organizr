@@ -2620,9 +2620,15 @@ class Organizr
 				$this->settingsOption('auth', 'ssoTautulliAuth'),
 				$this->settingsOption('enable', 'ssoTautulli'),
 			],
-			'Overseerr' => [
-				$this->settingsOption('url', 'overseerrURL'),
+			'Seerr / Overseerr' => [
+				$this->settingsOption('url', 'overseerrURL', ['help' => 'Address Organizr uses to reach Seerr/Overseerr. Seerr on its own subdomain works because the session cookie is set on the parent domain.']),
 				$this->settingsOption('token', 'overseerrToken'),
+				$this->settingsOption('select', 'overseerrAuthType', ['label' => 'Sign-in Method', 'help' => 'Auto-detect asks Seerr which media server it uses. Jellyfin/Emby signs in with the Organizr username and password, and uses Jellyfin Quick Connect for OIDC logins (needs the Jellyfin API key under SSO > Jellyfin).', 'options' => [
+					['name' => 'Auto-detect', 'value' => 'auto'],
+					['name' => 'Local / Plex (email + password)', 'value' => 'local'],
+					['name' => 'Jellyfin / Emby (username + password, Quick Connect for OIDC)', 'value' => 'jellyfin'],
+				]]),
+				$this->settingsOption('blank'),
 				$this->settingsOption('username', 'overseerrFallbackUser', ['label' => 'Overseerr Fallback Email', 'help' => 'DO NOT SET THIS TO YOUR ADMIN ACCOUNT. We recommend you create a local account as a "catch all" for when Organizr is unable to perform SSO.  Organizr will request a User Token based off of this user credentials']),
 				$this->settingsOption('password', 'overseerrFallbackPassword', ['label' => 'Overseerr Fallback Password']),
 				$this->settingsOption('enable', 'ssoOverseerr'),
@@ -2646,7 +2652,7 @@ class Organizr
 				$this->settingsOption('url', 'jellyfinSSOURL', ['label' => 'Jellyfin SSO URL', 'help' => 'The public URL you open Jellyfin at. A different subdomain of Organizr\'s parent domain works (e.g. jellyfin.example.com next to homepage.example.com) once the Organizr SSO bridge is loaded in Jellyfin. See contrib/jellyfin/README.md']),
 				$this->settingsOption('enable', 'ssoJellyfin'),
 				$this->settingsOption('token', 'jellyfinToken', ['label' => 'Jellyfin API Key', 'help' => 'Only needed for OIDC logins. Create one under Jellyfin Dashboard > API Keys. Shared with the Jellyfin homepage item.']),
-				$this->settingsOption('switch', 'jellyfinOIDCQuickConnect', ['label' => 'SSO for OIDC Logins', 'help' => 'OIDC logins have no password to pass to Jellyfin, so Organizr approves a Quick Connect request for the matching Jellyfin user with the API key. Users are matched by UPN/email, the part before @, or display name. Quick Connect must be enabled in Jellyfin.']),
+				$this->settingsOption('switch', 'jellyfinOIDCQuickConnect', ['label' => 'SSO for OIDC Logins', 'help' => 'OIDC logins have no password to pass to Jellyfin, so Organizr approves a Quick Connect request for the matching Jellyfin user with the API key. Users are matched by UPN/email, the part before @, or display name. Quick Connect must be enabled in Jellyfin. Also used for Seerr when it signs in with Jellyfin.']),
 				$this->settingsOption('html', 'Jellyfin SSO Bridge', ['label' => 'Different subdomain?', 'html' => '<span lang="en">Load the bridge script in Jellyfin web so it can pick up the Organizr session:</span><br/><a href="' . htmlspecialchars($this->getServerPath()) . 'js/jellyfin-sso-bridge.js" target="_blank">js/jellyfin-sso-bridge.js</a>']),
 			],
 			'Komga' => [
