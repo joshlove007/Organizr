@@ -81,6 +81,7 @@ return [
 	'ssoTautulliAuth' => '4',
 	'ssoJellyfin' => false,
 	'jellyfinOIDCQuickConnect' => true,
+	'overseerrAuthType' => 'auto',
 	'ssoOverseerr' => false,
 	'ssoPetio' => false,
 	'ssoKomga' => false,
