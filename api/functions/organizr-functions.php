@@ -695,6 +695,10 @@ trait OrganizrFunctions
 		if (!($this->config['syncUserAvatars'] ?? true)) {
 			return false;
 		}
+		if ($this->config['syncUserAvatarsOverwrite'] ?? false) {
+			// The admin chose to let SSO, directory and provider pictures win over everything
+			return true;
+		}
 		$currentImage = (string)$currentImage;
 		return $currentImage === ''
 			|| stripos($currentImage, 'gravatar.com/') !== false

@@ -789,6 +789,7 @@ return [
 	'oidcAutoRedirectLogoutUrl' => '',
 	'oidcLoginLayout' => 'classic',
 	'syncUserAvatars' => true,
+	'syncUserAvatarsOverwrite' => false,
 	'oidcAutoCreateUsers' => true,
 	'oidcLinkExistingUsers' => true,
 	'oidcDefaultGroupId' => '4',
