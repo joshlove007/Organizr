@@ -1,0 +1,95 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+
+if [ "$branch" == "v2-develop" ] || [ "$branch" == "develop" ] || [ "$branch" == "dev" ]; then
+  echo "v2-develop" >/Docker.txt
+elif [ "$branch" == "v2-master" ] || [ "$branch" == "master" ]; then
+  echo "v2-master" >/Docker.txt
+elif [ "$branch" == "manual" ]; then
+  echo "Autoupdater disabled (not recomended)"
+  echo "v2-master" >/Docker.txt
+else
+  echo "$branch is not a valid branch, exiting"
+  exit 1
+fi
+
+if [[ -d /config/www/Dashboard ]]; then
+  echo '-----------------------'
+  echo '| Relocating Organizr |'
+  echo '-----------------------'
+  if [[ $(grep -c "root /config/www/Dashboard;" /config/nginx/site-confs/default) -eq 1 ]]; then
+    sed -i $'s|root /config/www/Dashboard;|root /config/www/organizr;|g' /config/nginx/site-confs/default
+    sed -i $'s|# V0.0.2|# V0.0.3|g' /config/nginx/site-confs/default
+  elif [[ $(grep -c "root /config/www/organizr;" /config/nginx/site-confs/default) -eq 0 ]]; then
+    echo "Root directive was not detected, unable to update nginx with the new location"
+  fi
+  mv /config/www/Dashboard /config/www/organizr
+fi
+
+if [[ $(grep -c "location /api/v2 {" /config/nginx/site-confs/default) -eq 0 ]] &&
+  [[ $(grep -c "# V0.0.2" /config/nginx/site-confs/default) -eq 1 || $(grep -c "# V0.0.3" /config/nginx/site-confs/default) -eq 1 ]]; then
+  sed -i $'s|location ~ \\\.php$ {|location /api/v2 {\\\n    try_files $uri /api/v2/index.php$is_args$args;\\\n  }\\\n\\\n  location ~ \\\.php$ {|g' /config/nginx/site-confs/default
+  sed -i $'s|# V0.0.4|# V0.0.3|g' /config/nginx/site-confs/default # Oops
+  sed -i $'s|# V0.0.3|# V0.0.4|g' /config/nginx/site-confs/default
+fi
+if [[ $(grep -c "location /api/v2 {" /config/nginx/site-confs/default) -eq 0 ]]; then
+  printf "Api location for api version 2 is not found.\nPlease visit https://organizr.app/v2-api and follow the instructions.\n"
+fi
+
+# Sync site from the code baked into this image (see docker/Dockerfile)
+SRC=/app/organizr
+DEST=/config/www/organizr
+BRANCH="$(cat /Docker.txt)"
+git config --global --add safe.directory /config/www
+git config --global --add safe.directory "$DEST"
+git config --global --add safe.directory "$SRC"
+if [ "$branch" == "manual" ]; then
+  echo "Skipping update"
+else
+  if [[ ! -d "$DEST/.git" ]]; then
+    echo '-----------------------'
+    echo '| Installing Organizr |'
+    echo '-----------------------'
+    mkdir -p "$DEST"
+    git -C "$DEST" init -q || exit 1
+  else
+    echo '-----------------------'
+    echo '|  Updating Organizr  |'
+    echo '-----------------------'
+    rm -f "$DEST/.git/index.lock"
+  fi
+  # Untracked files (data/, custom plugins/themes, user images) are left alone.
+  git -C "$DEST" fetch -q --no-tags "$SRC" HEAD || exit 1
+  git -C "$DEST" symbolic-ref HEAD "refs/heads/$BRANCH"
+  git -C "$DEST" reset -q --hard FETCH_HEAD || exit 1
+  if git -C "$DEST" remote | grep -qx origin; then
+    git -C "$DEST" remote set-url origin "https://github.com/joshlove007/Organizr"
+  else
+    git -C "$DEST" remote add origin "https://github.com/joshlove007/Organizr"
+  fi
+  git -C "$DEST" rev-parse HEAD >"$DEST/Github.txt"
+  echo "Organizr is at $(cat "$DEST/Github.txt")"
+fi
+
+if [ ! "$branch" == "manual" ]; then
+  # Make sure the config.php file is using the correct branch
+  if [[ -a /config/www/organizr/data/config/config.php ]]; then
+    sed -i "s/'branch' => '[^']*',/'branch' =\> '$(cat /Docker.txt)',/" /config/www/organizr/data/config/config.php
+  fi
+  sed -i "s/'branch' => '[^']*',/'branch' =\> '$(cat /Docker.txt)',/" /config/www/organizr/api/config/default.php
+  if grep -q cron.sh /etc/crontabs/root; then
+    echo "Cron already added..."
+  else
+    echo "Adding cron now..."
+    echo "* * * * *  /bin/bash /org/cron.sh" >>/etc/crontabs/root
+  fi
+fi
+
+cp /Docker.txt /config/www/organizr/Docker.txt || (
+  echo 'Failed to move Docker flag, are you running with the updater disabled?'
+  exit 0
+)
+
+# Set Permissions
+lsiown -R abc:abc \
+  /config

@@ -1,0 +1,4 @@
+# The image only needs git history (code is synced from it at runtime) and the docker overlay.
+*
+!.git
+!docker

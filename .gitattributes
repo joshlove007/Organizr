@@ -17,3 +17,6 @@
 *.RTF	 diff=astextplain
 *.css linguist-language=PHP
 bower_components/* linguist-vendored
+
+# Files copied into the Docker image must keep LF endings
+docker/** text eol=lf
