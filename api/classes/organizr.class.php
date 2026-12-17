@@ -2702,6 +2702,18 @@ class Organizr
 				$this->settingsOption('html', 'Entra Redirect URI', ['label' => 'Redirect URI', 'html' => '<span lang="en">Add this as a Web redirect URI on the app registration:</span><br/><code>' . htmlspecialchars($this->getOIDCRedirectUri('entra')) . '</code>']),
 				$this->settingsOption('button', 'testOIDCEntra', ['label' => 'Test Connection', 'icon' => 'fa fa-plug', 'text' => 'Test', 'attr' => 'onclick="testOIDCConnection(\'entra\')"']),
 			],
+			'OIDC: Synology' => [
+				$this->settingsOption('enable', 'oidcSynologyEnabled', ['label' => 'Enable Synology SSO']),
+				$this->settingsOption('input', 'oidcSynologyName', ['label' => 'Display Name', 'placeholder' => 'Synology']),
+				$this->settingsOption('url', 'oidcSynologyDiscoveryUrl', ['label' => 'Discovery URL', 'placeholder' => 'https://nas.example.com/sso/webman/sso/.well-known/openid-configuration', 'help' => 'SSO Server > Service > OIDC > Well-known URL']),
+				$this->settingsOption('input', 'oidcSynologyClientId', ['label' => 'Application ID', 'help' => 'SSO Server > Application > add an OIDC application']),
+				$this->settingsOption('password', 'oidcSynologyClientSecret', ['label' => 'Application Secret']),
+				$this->settingsOption('input', 'oidcSynologyScopes', ['label' => 'Scopes', 'placeholder' => 'openid,email,groups']),
+				$this->settingsOption('input', 'oidcSynologyGroupClaim', ['label' => 'Group Claim Override', 'placeholder' => 'groups', 'help' => 'Synology sends DSM group names (including domain/LDAP groups)']),
+				$this->settingsOption('html', 'Synology Redirect URI', ['label' => 'Redirect URI', 'html' => '<span lang="en">Use this as the redirect URI of the OIDC application in SSO Server:</span><br/><code>' . htmlspecialchars($this->getOIDCRedirectUri('synology')) . '</code>']),
+				$this->settingsOption('html', 'Synology DSM SSO', ['label' => 'Sign in to DSM too', 'override' => 12, 'html' => '<span lang="en">To have DSM sign in automatically after an Organizr login, add a Synology SSO application for DSM in SSO Server (redirect URI = your DSM address) and enable it under DSM Control Panel > Domain/LDAP > SSO Client > Synology SSO. DSM then signs in on its own whenever an SSO Server session exists. SSO Server can itself sign users in with DSM\'s other SSO options, such as Microsoft Entra ID.</span>']),
+				$this->settingsOption('button', 'testOIDCSynology', ['label' => 'Test Connection', 'icon' => 'fa fa-plug', 'text' => 'Test', 'attr' => 'onclick="testOIDCConnection(\'synology\')"']),
+			],
 			'OIDC: Authentik' => [
 				$this->settingsOption('enable', 'oidcAuthentikEnabled', ['label' => 'Enable Authentik']),
 				$this->settingsOption('input', 'oidcAuthentikName', ['label' => 'Display Name', 'placeholder' => 'Authentik']),

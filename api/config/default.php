@@ -830,4 +830,12 @@ return [
 	'oidcZitadelDiscoveryUrl' => '',
 	'oidcZitadelScopes' => 'openid,profile,email,urn:zitadel:iam:org:project:roles',
 	'oidcZitadelGroupClaim' => 'urn:zitadel:iam:org:project:roles',
+	// OIDC Synology SSO Server Provider
+	'oidcSynologyEnabled' => false,
+	'oidcSynologyName' => 'Synology',
+	'oidcSynologyClientId' => '',
+	'oidcSynologyClientSecret' => '',
+	'oidcSynologyDiscoveryUrl' => '',
+	'oidcSynologyScopes' => 'openid,email,groups',
+	'oidcSynologyGroupClaim' => '',
 ];

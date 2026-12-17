@@ -48,6 +48,13 @@ trait OIDCFunctions
 			'supportsEndSession' => true,
 			'rolesAsObject' => true,
 		],
+		'synology' => [
+			'label' => 'Synology SSO',
+			'configPrefix' => 'oidcSynology',
+			'defaultGroupClaim' => 'groups',
+			'supportsEndSession' => false,
+			'icon' => 'mdi-server-network',
+		],
 	];
 
 	/**
@@ -423,7 +430,8 @@ trait OIDCFunctions
 	public function createOrLinkOIDCUser($provider, $userInfo, $oidcGroups)
 	{
 		$email = $userInfo['email'] ?? '';
-		$username = $userInfo['preferred_username'] ?? $userInfo['name'] ?? $userInfo['sub'] ?? '';
+		// Synology SSO Server sends the account name as `username` instead of `preferred_username`
+		$username = $userInfo['preferred_username'] ?? $userInfo['username'] ?? $userInfo['name'] ?? $userInfo['sub'] ?? '';
 		// Entra ID only sends `email` when the mail attribute is set; the UPN is usually the address
 		if ($email === '' && filter_var($userInfo['preferred_username'] ?? '', FILTER_VALIDATE_EMAIL)) {
 			$email = $userInfo['preferred_username'];

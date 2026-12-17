@@ -251,7 +251,7 @@ trait SSOFunctions
 			return true;
 		}
 		$candidates = [];
-		foreach (['preferred_username', 'upn', 'unique_name', 'email', 'name'] as $claim) {
+		foreach (['preferred_username', 'username', 'upn', 'unique_name', 'email', 'name'] as $claim) {
 			if (!empty($claims[$claim]) && is_string($claims[$claim])) {
 				$candidates[] = $claims[$claim];
 			}
