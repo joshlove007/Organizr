@@ -220,6 +220,119 @@ trait SSOFunctions
 		];
 	}
 
+	/**
+	 * Passwordless SSO for OIDC logins: sign the user in to the services that can work without
+	 * their password. Jellyfin uses Quick Connect approved with the admin API key.
+	 */
+	public function ssoCheckOIDC($user, $claims)
+	{
+		if (!$this->config['ssoJellyfin'] || !($this->config['jellyfinOIDCQuickConnect'] ?? true)) {
+			return true;
+		}
+		$candidates = [];
+		foreach (['preferred_username', 'upn', 'unique_name', 'email', 'name'] as $claim) {
+			if (!empty($claims[$claim]) && is_string($claims[$claim])) {
+				$candidates[] = $claims[$claim];
+			}
+		}
+		$candidates[] = $user['username'] ?? '';
+		$candidates[] = $user['email'] ?? '';
+		$jellyfin = $this->getJellyfinTokenViaQuickConnect($candidates);
+		if ($jellyfin) {
+			foreach ($jellyfin as $k => $v) {
+				$this->coookie('set', $k, $v, $this->config['rememberMeDays'], false);
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Find the Jellyfin user matching any of the given names (case-insensitive). Full values are
+	 * tried before the part before "@" so UPN/email, sAMAccountName-style and display names all work.
+	 */
+	public function findJellyfinUser($jellyfinUsers, $candidates)
+	{
+		$candidates = array_values(array_unique(array_filter(array_map('trim', $candidates))));
+		foreach ($candidates as $candidate) {
+			if (strpos($candidate, '@') !== false) {
+				$candidates[] = strstr($candidate, '@', true);
+			}
+		}
+		foreach ($candidates as $candidate) {
+			foreach ($jellyfinUsers as $jellyfinUser) {
+				if (!empty($jellyfinUser['Policy']['IsDisabled'])) {
+					continue;
+				}
+				if (strcasecmp($jellyfinUser['Name'] ?? '', $candidate) === 0) {
+					return $jellyfinUser;
+				}
+			}
+		}
+		return null;
+	}
+
+	public function getJellyfinTokenViaQuickConnect($candidates)
+	{
+		$this->setLoggerChannel('JellyFin');
+		if (empty($this->config['jellyfinURL']) || empty($this->config['jellyfinToken'])) {
+			$this->logger->warning('Jellyfin SSO for OIDC logins needs the Jellyfin API URL and API key');
+			return false;
+		}
+		try {
+			$url = $this->qualifyURL($this->config['jellyfinURL']);
+			$ssoUrl = $this->qualifyURL($this->config['jellyfinSSOURL'] ?: $this->config['jellyfinURL']);
+			$options = $this->requestOptions($url, $this->getSSOTimeout());
+			$adminHeaders = [
+				'Authorization' => $this->jellyfinAuthorizationHeader('Organizr_SSO', $this->config['jellyfinToken']),
+				'Accept' => 'application/json',
+			];
+			$response = Requests::get($url . '/Users', $adminHeaders, $options);
+			if (!$response->success) {
+				$this->logger->warning('Could not list Jellyfin users, check the API key', ['status' => $response->status_code]);
+				return false;
+			}
+			$match = $this->findJellyfinUser(json_decode($response->body, true) ?: [], $candidates);
+			if (!$match) {
+				$this->logger->warning('No Jellyfin user matches this OIDC login', ['tried' => array_values(array_unique(array_filter($candidates)))]);
+				return false;
+			}
+			// One device per user and browser so signing in elsewhere doesn't revoke this session
+			$deviceId = 'Organizr_SSO_' . substr(hash('sha256', $match['Id'] . '|' . ($_SERVER['HTTP_USER_AGENT'] ?? '')), 0, 16);
+			$clientHeaders = [
+				'Authorization' => $this->jellyfinAuthorizationHeader($deviceId),
+				'Accept' => 'application/json',
+				'Content-Type' => 'application/json',
+				'X-Forwarded-For' => $this->userIP(),
+			];
+			$response = Requests::post($url . '/QuickConnect/Initiate', $clientHeaders, '', $options);
+			if ($response->status_code == 405) {
+				// Jellyfin 10.8 and older use GET
+				$response = Requests::get($url . '/QuickConnect/Initiate', $clientHeaders, $options);
+			}
+			$request = json_decode($response->body, true);
+			if (!$response->success || empty($request['Secret']) || empty($request['Code'])) {
+				$this->logger->warning('Jellyfin Quick Connect could not be started. Is it enabled under Dashboard > General?', ['status' => $response->status_code]);
+				return false;
+			}
+			$response = Requests::post($url . '/QuickConnect/Authorize?' . http_build_query(['code' => $request['Code'], 'userId' => $match['Id']]), $adminHeaders, '', $options);
+			if (!$response->success) {
+				$this->logger->warning('Jellyfin rejected the Quick Connect approval', ['status' => $response->status_code]);
+				return false;
+			}
+			$response = Requests::post($url . '/Users/AuthenticateWithQuickConnect', $clientHeaders, json_encode(['Secret' => $request['Secret']]), $options);
+			$auth = json_decode($response->body, true);
+			if (!$response->success || empty($auth['AccessToken'])) {
+				$this->logger->warning('Jellyfin did not return a token for the Quick Connect request', ['status' => $response->status_code]);
+				return false;
+			}
+			$this->logger->info('Grabbed token via Quick Connect', ['jellyfinUser' => $match['Name']]);
+			return $this->buildJellyfinSSOCookies($auth, $ssoUrl);
+		} catch (Requests_Exception $e) {
+			$this->logger->error($e);
+		}
+		return false;
+	}
+
 	public function getJellyfinToken($username, $password)
 	{
 		$token = null;

@@ -2643,6 +2643,8 @@ class Organizr
 				$this->settingsOption('url', 'jellyfinURL', ['label' => 'Jellyfin API URL', 'help' => 'Please make sure to use the local address to the API']),
 				$this->settingsOption('url', 'jellyfinSSOURL', ['label' => 'Jellyfin SSO URL', 'help' => 'The public URL you open Jellyfin at. A different subdomain of Organizr\'s parent domain works (e.g. jellyfin.example.com next to homepage.example.com) once the Organizr SSO bridge is loaded in Jellyfin. See contrib/jellyfin/README.md']),
 				$this->settingsOption('enable', 'ssoJellyfin'),
+				$this->settingsOption('token', 'jellyfinToken', ['label' => 'Jellyfin API Key', 'help' => 'Only needed for OIDC logins. Create one under Jellyfin Dashboard > API Keys. Shared with the Jellyfin homepage item.']),
+				$this->settingsOption('switch', 'jellyfinOIDCQuickConnect', ['label' => 'SSO for OIDC Logins', 'help' => 'OIDC logins have no password to pass to Jellyfin, so Organizr approves a Quick Connect request for the matching Jellyfin user with the API key. Users are matched by UPN/email, the part before @, or display name. Quick Connect must be enabled in Jellyfin.']),
 				$this->settingsOption('html', 'Jellyfin SSO Bridge', ['label' => 'Different subdomain?', 'html' => '<span lang="en">Load the bridge script in Jellyfin web so it can pick up the Organizr session:</span><br/><a href="' . htmlspecialchars($this->getServerPath()) . 'js/jellyfin-sso-bridge.js" target="_blank">js/jellyfin-sso-bridge.js</a>']),
 			],
 			'Komga' => [
