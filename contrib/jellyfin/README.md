@@ -21,7 +21,22 @@ subdomain then works, for example `homepage.example.com` for Organizr and
   - **Jellyfin SSO URL**: the public URL you open Jellyfin at (e.g. `https://jellyfin.example.com`).
   - **Enable** turned on.
 
-## Install the bridge (Docker)
+## Install the bridge: Jellyfin plugin (recommended)
+
+The [Organizr SSO plugin](https://github.com/joshlove007/jellyfin-plugin-organizr-sso) adds
+the bridge to Jellyfin web as it is served. It doesn't write any files, so it works with
+read-only web folders and keeps working through Jellyfin upgrades. It's available for
+Jellyfin 10.11 and 12.
+
+- **From Organizr:** set the **Jellyfin API Key** under **Settings > System Settings > SSO >
+  Jellyfin** and click **Install Plugin**. Organizr adds the plugin repository to Jellyfin,
+  installs the plugin and restarts Jellyfin (unless someone is watching something, in which
+  case restart it yourself later). **Check** shows the installed version.
+- **From Jellyfin:** Dashboard > Plugins > Repositories, add
+  `https://raw.githubusercontent.com/joshlove007/jellyfin-plugin-organizr-sso/manifest/manifest.json`,
+  then install **Organizr SSO** from the catalog and restart Jellyfin.
+
+## Install the bridge without the plugin (Docker)
 
 `organizr-sso-entrypoint.sh` wraps the `jellyfin/jellyfin` entrypoint. On every start it
 copies the stock web client to a writable folder, adds the bridge to the top of
