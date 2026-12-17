@@ -653,9 +653,37 @@ trait OrganizrFunctions
 
 	public function showLogin()
 	{
-		if ($this->config['hideRegistration'] == false) {
+		if ($this->config['hideRegistration'] == false && $this->getLoginLinkUrl('loginRegisterUrl') === '') {
 			return '<p><span lang="en">Don\'t have an account?</span><a href="#" class="text-primary m-l-5 to-register"><b lang="en">Sign Up</b></a></p>';
 		}
+	}
+
+	public function getLoginLinkUrl($key)
+	{
+		$url = trim((string)($this->config[$key] ?? ''));
+		return preg_match('#^https?://#i', $url) ? $url : '';
+	}
+
+	/**
+	 * Admin-configured password reset and registration links, shown under the sign-in options
+	 */
+	public function showLoginLinks()
+	{
+		$links = [
+			['loginResetUrl', 'loginResetText', 'Forgot your password?', 'mdi-lock', 'login-link-forgot'],
+			['loginRegisterUrl', 'loginRegisterText', 'Create an account', 'mdi-account-plus', 'login-link-register'],
+		];
+		$target = ($this->config['loginLinksNewTab'] ?? true) ? ' target="_blank" rel="noopener"' : '';
+		$html = '';
+		foreach ($links as [$urlKey, $textKey, $defaultText, $icon, $class]) {
+			$url = $this->getLoginLinkUrl($urlKey);
+			if ($url === '') {
+				continue;
+			}
+			$text = trim((string)($this->config[$textKey] ?? '')) ?: $defaultText;
+			$html .= '<a href="' . htmlspecialchars($url) . '"' . $target . ' class="login-link ' . $class . ' text-muted"><i class="mdi ' . $icon . ' m-r-5"></i><span lang="en">' . htmlspecialchars($text) . '</span></a>';
+		}
+		return $html ? '<div id="login-links" class="text-center m-t-15">' . $html . '</div>' : '';
 	}
 
 	/**
