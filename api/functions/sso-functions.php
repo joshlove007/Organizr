@@ -258,6 +258,10 @@ trait SSOFunctions
 		}
 		$candidates[] = $user['username'] ?? '';
 		$candidates[] = $user['email'] ?? '';
+		// Some providers (e.g. Synology SSO) only send the account name; the directory knows the rest
+		if (($this->config['authBackend'] ?? '') === 'ldap' && method_exists($this, 'getLDAPUserAliases')) {
+			$candidates = array_merge($candidates, $this->getLDAPUserAliases($candidates));
+		}
 		$match = $this->resolveJellyfinUser($candidates);
 		if (!$match) {
 			return true;
