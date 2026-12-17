@@ -342,21 +342,95 @@ trait AuthFunctions
 		return $config;
 	}
 
+	private $ldapDirectory = null;
+
+	/**
+	 * Directory connection using the LDAP backend's bind account, reused for the rest of the
+	 * request. Null when the LDAP backend or its bind account isn't set up.
+	 */
+	public function getLDAPDirectory()
+	{
+		if ($this->ldapDirectory !== null) {
+			return $this->ldapDirectory ?: null;
+		}
+		$this->ldapDirectory = false;
+		$config = $this->getLDAPConnectionConfig();
+		if (!$config || empty($config['username']) || !function_exists('ldap_connect')) {
+			return null;
+		}
+		try {
+			$ad = new \Adldap\Adldap();
+			$ad->addProvider($config);
+			$this->ldapDirectory = $ad->connect();
+		} catch (Exception $e) {
+			$this->setLoggerChannel('LDAP')->warning('Could not connect to the directory with the bind account: ' . $e->getMessage());
+		}
+		return $this->ldapDirectory ?: null;
+	}
+
+	/**
+	 * Picture bytes (thumbnailPhoto or jpegPhoto) for the first of $names found in the directory
+	 */
+	public function getLDAPUserPhoto($names)
+	{
+		$provider = $this->getLDAPDirectory();
+		if (!$provider) {
+			return null;
+		}
+		try {
+			foreach (array_unique(array_filter($names)) as $name) {
+				$record = $this->findLDAPUserRecord($provider, $name);
+				if ($record) {
+					return $record->getFirstAttribute('thumbnailphoto') ?: ($record->getFirstAttribute('jpegphoto') ?: null);
+				}
+			}
+		} catch (Exception $e) {
+			$this->setLoggerChannel('LDAP')->debug('Could not read a picture from the directory: ' . $e->getMessage());
+		}
+		return null;
+	}
+
+	/**
+	 * Refresh every user's picture from the directory (scheduled job). Pictures set by hand are kept.
+	 */
+	public function syncAllUserAvatarsFromDirectory()
+	{
+		if (!$this->getLDAPDirectory()) {
+			$this->setLoggerChannel('LDAP')->warning('Picture refresh skipped: the LDAP backend and its bind account are not set up');
+			return false;
+		}
+		$counts = ['updated' => 0, 'unchanged' => 0, 'kept' => 0, 'noPicture' => 0];
+		foreach ($this->db->fetchAll('SELECT id, username, email, image FROM [users]') as $row) {
+			$user = $row->toArray();
+			if (!$this->canSyncUserAvatar($user['image'] ?? '')) {
+				$counts['kept']++;
+				continue;
+			}
+			$photo = $this->getLDAPUserPhoto([$user['username'] ?? '', $user['email'] ?? '']);
+			if (!$photo) {
+				$counts['noPicture']++;
+				continue;
+			}
+			$before = $user['image'] ?? '';
+			$after = $this->saveUserAvatar($user, $photo);
+			$counts[($after && $after !== $before) ? 'updated' : 'unchanged']++;
+		}
+		$this->setLoggerChannel('LDAP')->info('Refreshed profile pictures from the directory', $counts);
+		return $counts;
+	}
+
 	/**
 	 * Other names the same directory account goes by (display name, UPN, mail, sAMAccountName), used
 	 * to match OIDC logins to Jellyfin/Seerr users. Needs the LDAP backend with a bind account.
 	 */
 	public function getLDAPUserAliases($names)
 	{
-		$config = $this->getLDAPConnectionConfig();
-		if (!$config || empty($config['username']) || !function_exists('ldap_connect')) {
+		$provider = $this->getLDAPDirectory();
+		if (!$provider) {
 			return [];
 		}
 		$aliases = [];
 		try {
-			$ad = new \Adldap\Adldap();
-			$ad->addProvider($config);
-			$provider = $ad->connect();
 			foreach (array_unique(array_filter($names)) as $name) {
 				$record = $this->findLDAPUserRecord($provider, $name);
 				if ($record) {

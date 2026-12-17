@@ -672,7 +672,20 @@ trait OrganizrFunctions
 			|| stripos($currentImage, 'gravatar.com/') !== false
 			|| strpos($currentImage, 'plugins/images/groups/') === 0
 			|| strpos($currentImage, 'plugins/images/userAvatars/') === 0
-			|| in_array($currentImage, array_filter($alsoReplace), true);
+			|| in_array($currentImage, array_filter($alsoReplace), true)
+			|| $this->isMissingLocalImage($currentImage);
+	}
+
+	/**
+	 * A picture path on this server whose file no longer exists
+	 */
+	public function isMissingLocalImage($image)
+	{
+		if ($image === '' || preg_match('#^([a-z][a-z0-9+.-]*:|//)#i', $image)) {
+			return false;
+		}
+		$path = ltrim(strtok($image, '?#'), '/');
+		return strpos($path, '..') === false && !file_exists($this->root . DIRECTORY_SEPARATOR . $path);
 	}
 
 	/**
