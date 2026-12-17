@@ -5,6 +5,9 @@ on:
     branches: [v2-master]
   push:
     branches: [v2-master]
+  # Weekly rebuild so the image picks up security updates in the organizr/organizr base image
+  schedule:
+    - cron: '41 5 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +21,7 @@ env:
   IMAGE: docker.io/joshlove007/organizr
   # Images are only published from the default branch. PRs and dispatched runs on other
   # branches (such as upstream sync PRs) just build.
-  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/v2-master' }}
 
 jobs:
   php-lint:
