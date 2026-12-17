@@ -1194,6 +1194,20 @@ input#inviteCodeInput {
   background: #e5a00d;
 }
 
+.oidc-login-button {
+  font-weight: 500;
+  border: none;
+}
+
+.oidc-login-button + .oidc-login-button {
+  margin-top: 10px;
+}
+
+.oidc-login-button:hover,
+.oidc-login-button:focus {
+  filter: brightness(1.1);
+}
+
 .bg-oidc-entra {
   background: #0078d4;
 }
