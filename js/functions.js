@@ -209,7 +209,7 @@ function getDebugPreInfo() {
     "<br/>PHP: " +
     activeInfo.phpVersion +
     "<br/>Install Type: " +
-    (activeInfo.settings.misc.docker ? "Official Docker" : "Native") +
+    (activeInfo.settings.misc.installType || (activeInfo.settings.misc.docker ? "Docker" : "Native")) +
     "<br/>Auth Type: " +
     activeInfo.settings.misc.authType +
     "<br/>Auth Backend: " +
@@ -5720,7 +5720,7 @@ function checkCommitLoad() {
               .toString()
               .trim();
             var link =
-              "https://github.com/causefx/Organizr/compare/" +
+              "https://github.com/" + activeInfo.settings.misc.githubRepo + "/compare/" +
               current +
               "..." +
               latest;
@@ -6601,7 +6601,9 @@ function organizrAPI(type, path, data = null, asyncValue = true) {
 function githubVersions() {
   return $.ajax({
     url:
-      "https://raw.githubusercontent.com/causefx/Organizr/" +
+      "https://raw.githubusercontent.com/" +
+      activeInfo.settings.misc.githubRepo +
+      "/" +
       activeInfo.branch +
       "/js/version.json",
   });
@@ -6619,7 +6621,9 @@ function newsJSON() {
 function getLatestCommitJSON() {
   return $.ajax({
     url:
-      "https://api.github.com/repos/causefx/Organizr/commits/" +
+      "https://api.github.com/repos/" +
+      activeInfo.settings.misc.githubRepo +
+      "/commits/" +
       activeInfo.branch,
   });
 }

@@ -852,7 +852,7 @@ trait OrganizrFunctions
 
 	public function settingsDocker()
 	{
-		$type = ($this->docker) ? 'Official Docker' : 'Native';
+		$type = $this->getInstallType();
 		return '<li><div class="bg-info"><i class="mdi mdi-flag mdi-24px text-white"></i></div><span class="text-muted hidden-xs m-t-10" lang="en">Install Type</span> ' . $type . '</li>';
 	}
 
