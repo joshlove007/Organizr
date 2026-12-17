@@ -1194,12 +1194,30 @@ input#inviteCodeInput {
   background: #e5a00d;
 }
 
+#login-links .login-link {
+  display: inline-block;
+  margin: 0 10px 8px;
+}
+
+#login-links .login-link:hover {
+  text-decoration: underline;
+}
+
 .oidc-login-button {
   font-weight: 500;
   border: none;
 }
 
-.oidc-login-button + .oidc-login-button {
+.oidc-login-button + #login-links .login-link {
+  display: inline-block;
+  margin: 0 10px 8px;
+}
+
+#login-links .login-link:hover {
+  text-decoration: underline;
+}
+
+.oidc-login-button {
   margin-top: 10px;
 }
 
