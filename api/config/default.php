@@ -778,6 +778,7 @@ return [
 	'oidcAutoRedirectProvider' => '',
 	'oidcAutoRedirectLogoutUrl' => '',
 	'oidcLoginLayout' => 'classic',
+	'syncUserAvatars' => true,
 	'oidcAutoCreateUsers' => true,
 	'oidcLinkExistingUsers' => true,
 	'oidcDefaultGroupId' => '4',
@@ -792,7 +793,7 @@ return [
 	'oidcEntraClientId' => '',
 	'oidcEntraClientSecret' => '',
 	'oidcEntraDiscoveryUrl' => '',
-	'oidcEntraScopes' => 'openid,profile,email',
+	'oidcEntraScopes' => 'openid,profile,email,User.Read',
 	'oidcEntraGroupClaim' => '',
 	// OIDC Authentik Provider
 	'oidcAuthentikEnabled' => false,
