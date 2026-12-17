@@ -2430,7 +2430,9 @@ class Organizr
 				$this->settingsOption('html', null, ['class' => 'ldapAuth switchAuth', 'label' => 'Account DN', 'html' => '<span id="accountDN" class="ldapAuth switchAuth">' . $this->config['authBackendHostPrefix'] . 'TestAcct' . $this->config['authBackendHostSuffix'] . '</span>']),
 				$this->settingsOption('blank', null, ['class' => 'ldapAuth switchAuth']),
 				$this->settingsOption('switch', 'ldapSSL', ['class' => 'ldapAuth switchAuth', 'label' => 'Enable LDAP SSL', 'help' => 'This will enable the use of SSL for LDAP connections']),
-				$this->settingsOption('switch', 'ldapSSL', ['class' => 'ldapAuth switchAuth', 'label' => 'Enable LDAP TLS', 'help' => 'This will enable the use of TLS for LDAP connections']),
+				$this->settingsOption('switch', 'ldapTLS', ['class' => 'ldapAuth switchAuth', 'label' => 'Enable LDAP TLS', 'help' => 'This will enable the use of TLS for LDAP connections']),
+				$this->settingsOption('switch', 'syncUserAvatars', ['class' => 'ldapAuth switchAuth', 'label' => 'Sync Profile Pictures', 'help' => 'Use the thumbnailPhoto (Active Directory) or jpegPhoto attribute as the profile picture on each login. Pictures you set by hand are kept.']),
+				$this->settingsOption('blank', null, ['class' => 'ldapAuth switchAuth']),
 				$this->settingsOption('test', 'ldap', ['class' => 'ldapAuth switchAuth']),
 				$this->settingsOption('test', '', ['label' => 'Test Login', 'class' => 'ldapAuth switchAuth', 'text' => 'Test Login', 'attr' => 'onclick="showLDAPLoginTest()"']),
 				$this->settingsOption('url', 'embyURL', ['class' => 'embyAuth switchAuth', 'label' => 'Emby URL', 'help' => 'Please make sure to use local IP address and port - You also may use local dns name too.']),
@@ -2669,6 +2671,7 @@ class Organizr
 				$this->settingsOption('switch', 'oidcAutoCreateUsers', ['label' => 'Auto-Create Users', 'help' => 'Automatically create users on first OIDC login']),
 				$this->settingsOption('switch', 'oidcLinkExistingUsers', ['label' => 'Link Existing Users', 'help' => 'Link OIDC accounts to existing Organizr users by email']),
 				$this->settingsOption('switch', 'oidcUpdateGroupsOnLogin', ['label' => 'Update Groups on Login', 'help' => 'Re-sync group membership from OIDC on each login']),
+				$this->settingsOption('switch', 'syncUserAvatars', ['label' => 'Sync Profile Pictures', 'help' => 'Use the provider profile photo (Microsoft Graph for Entra ID, otherwise the picture claim) on each login. Pictures you set by hand are kept.']),
 				$this->settingsOption('select', 'oidcDefaultGroupId', ['label' => 'Default Group', 'help' => 'Group assigned to new OIDC users if no mapping matches', 'options' => $this->groupSelect()]),
 				$this->settingsOption('blank'),
 				$this->settingsOption('input', 'oidcGroupClaimName', ['label' => 'Group Claim Name', 'placeholder' => 'groups', 'help' => 'JWT claim containing user groups']),
@@ -2685,7 +2688,7 @@ class Organizr
 				$this->settingsOption('input', 'oidcEntraTenantId', ['label' => 'Directory (tenant) ID', 'placeholder' => '00000000-0000-0000-0000-000000000000', 'help' => 'From the app registration Overview page. Used to build the discovery URL.']),
 				$this->settingsOption('input', 'oidcEntraClientId', ['label' => 'Application (client) ID']),
 				$this->settingsOption('password', 'oidcEntraClientSecret', ['label' => 'Client Secret', 'help' => 'Use the secret Value, not the Secret ID']),
-				$this->settingsOption('input', 'oidcEntraScopes', ['label' => 'Scopes', 'placeholder' => 'openid,profile,email']),
+				$this->settingsOption('input', 'oidcEntraScopes', ['label' => 'Scopes', 'placeholder' => 'openid,profile,email,User.Read', 'help' => 'User.Read lets Organizr use your Microsoft profile photo']),
 				$this->settingsOption('input', 'oidcEntraGroupClaim', ['label' => 'Group Claim Override', 'placeholder' => 'groups', 'help' => 'Entra sends group object IDs unless Token configuration emits sAMAccountName or cloud display names. Map those values in OIDC Global > Group Mappings. Set this to "roles" to use App Roles instead.']),
 				$this->settingsOption('url', 'oidcEntraDiscoveryUrl', ['label' => 'Discovery URL Override', 'placeholder' => 'https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration', 'help' => 'Leave empty to build it from the tenant ID']),
 				$this->settingsOption('html', 'Entra Redirect URI', ['label' => 'Redirect URI', 'html' => '<span lang="en">Add this as a Web redirect URI on the app registration:</span><br/><code>' . htmlspecialchars($this->getOIDCRedirectUri('entra')) . '</code>']),
@@ -3982,6 +3985,9 @@ class Organizr
 					}
 				}
 				// End 2FA
+				if (is_array($authSuccess) && !empty($authSuccess['photo']) && $this->canSyncUserAvatar($result['image'] ?? '')) {
+					$this->saveUserAvatar($result, $authSuccess['photo']);
+				}
 				// authentication passed - 1) mark active and update token
 				$createToken = $this->createToken($result['username'], $result['email'], $days);
 				if ($createToken) {
