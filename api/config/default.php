@@ -794,6 +794,7 @@ return [
 	'oidcEntraTenantId' => '',
 	'oidcEntraClientId' => '',
 	'oidcEntraClientSecret' => '',
+	'oidcEntraClientSecretExpires' => '',
 	'oidcEntraDiscoveryUrl' => '',
 	'oidcEntraScopes' => 'openid,profile,email,User.Read',
 	'oidcEntraGroupClaim' => '',
