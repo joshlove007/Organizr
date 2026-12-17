@@ -776,6 +776,7 @@ return [
 	'oidcAutoRedirect' => false,
 	'oidcAutoRedirectProvider' => '',
 	'oidcAutoRedirectLogoutUrl' => '',
+	'oidcLoginLayout' => 'classic',
 	'oidcAutoCreateUsers' => true,
 	'oidcLinkExistingUsers' => true,
 	'oidcDefaultGroupId' => '4',

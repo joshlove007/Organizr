@@ -2655,10 +2655,14 @@ class Organizr
 			],
 			'OIDC Global' => [
 				$this->settingsOption('enable', 'oidcEnabled', ['label' => 'Enable OIDC Authentication']),
-				$this->settingsOption('switch', 'oidcAutoRedirect', ['label' => 'Auto-Redirect to OIDC', 'help' => 'Automatically redirect to OIDC provider on login page (add #noredirect to URL to bypass)']),
+				$this->settingsOption('switch', 'oidcAutoRedirect', ['label' => 'Auto-Redirect to OIDC', 'help' => 'Automatically redirect to OIDC provider on login page (add #noredirect or #local to the URL to bypass)']),
 				$this->settingsOption('select', 'oidcAutoRedirectProvider', ['label' => 'Auto-Redirect Provider', 'options' => $this->getOIDCProviderSelectOptions()]),
 				$this->settingsOption('url', 'oidcAutoRedirectLogoutUrl', ['label' => 'Custom Logout URL', 'help' => 'Redirect to this URL after logout (e.g., OIDC provider logout endpoint)']),
-				$this->settingsOption('blank'),
+				$this->settingsOption('select', 'oidcLoginLayout', ['label' => 'Login Page Layout', 'help' => 'SSO First shows the provider buttons on top and tucks the local login behind a link. SSO Only hides that link too; add #local to the URL to reach the local login.', 'options' => [
+					['name' => 'Classic (local login first, SSO below)', 'value' => 'classic'],
+					['name' => 'SSO First (local login behind a link)', 'value' => 'sso_first'],
+					['name' => 'SSO Only (local login via #local)', 'value' => 'sso_only'],
+				]]),
 				$this->settingsOption('switch', 'oidcAutoCreateUsers', ['label' => 'Auto-Create Users', 'help' => 'Automatically create users on first OIDC login']),
 				$this->settingsOption('switch', 'oidcLinkExistingUsers', ['label' => 'Link Existing Users', 'help' => 'Link OIDC accounts to existing Organizr users by email']),
 				$this->settingsOption('switch', 'oidcUpdateGroupsOnLogin', ['label' => 'Update Groups on Login', 'help' => 'Re-sync group membership from OIDC on each login']),
