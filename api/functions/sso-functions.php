@@ -393,7 +393,8 @@ trait SSOFunctions
 			$response = Requests::post($url . '/api/v1/auth/jellyfin/quickconnect/initiate', $headers, '{}', $options);
 			$request = json_decode($response->body, true);
 			if (!$response->success || empty($request['code']) || empty($request['secret'])) {
-				$this->logger->warning('Seerr could not start Quick Connect', ['status' => $response->status_code]);
+				$hint = ($response->status_code == 404) ? 'Seerr 3.4 or newer is needed for Quick Connect sign-in' : 'Seerr could not start Quick Connect';
+				$this->logger->warning($hint, ['status' => $response->status_code]);
 				return false;
 			}
 			if (!$this->approveJellyfinQuickConnect($request['code'], $match['Id'])) {
