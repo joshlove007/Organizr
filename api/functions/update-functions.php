@@ -2,6 +2,32 @@
 
 trait UpdateFunctions
 {
+	/**
+	 * GitHub repository (owner/name) that updates are checked against and downloaded from.
+	 */
+	public function getGithubRepo()
+	{
+		$repo = trim((string)($this->config['githubRepo'] ?? ''));
+		return preg_match('#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $repo) ? $repo : 'joshlove007/Organizr';
+	}
+
+	/**
+	 * Docker images built from this repository ship an in-place updater and a label file.
+	 */
+	public function getDockerUpdater()
+	{
+		return is_executable('/app/organizr-update.sh') ? '/app/organizr-update.sh' : null;
+	}
+
+	public function getInstallType()
+	{
+		if (!$this->docker) {
+			return 'Native';
+		}
+		$image = @file_get_contents('/app/organizr.image');
+		return $image ? 'Docker (' . trim($image) . ')' : 'Official Docker';
+	}
+
 	public function testScriptFilePermissions($script, $retest = false)
 	{
 		if (file_exists($script)) {
@@ -89,6 +115,19 @@ trait UpdateFunctions
 		$dockerUpdate = null;
 		ini_set('max_execution_time', 0);
 		set_time_limit(0);
+		$updater = $this->getDockerUpdater();
+		if ($updater) {
+			$dockerUpdate = shell_exec(escapeshellcmd($updater) . ' ' . escapeshellarg($this->getGithubRepo()) . ' ' . escapeshellarg($this->config['branch']) . ' 2>&1');
+			$this->removeUpdateStatusFile();
+			if ($dockerUpdate !== null && strpos($dockerUpdate, 'Organizr is at') !== false) {
+				$this->setLoggerChannel('Update')->info('Updated from ' . $this->getGithubRepo(), ['output' => $dockerUpdate]);
+				$this->setAPIResponse('success', $dockerUpdate, 200);
+				return true;
+			}
+			$this->setLoggerChannel('Update')->warning('Update failed', ['output' => $dockerUpdate]);
+			$this->setAPIResponse('error', 'Update failed: ' . $dockerUpdate, 500);
+			return false;
+		}
 		chdir('/etc/cont-init.d/');
 		if (file_exists('./30-install')) {
 			$this->setAPIResponse('error', 'Update failed - OrgTools is deprecated - please use organizr/organizr', 500);
@@ -122,7 +161,7 @@ trait UpdateFunctions
 		ini_set('max_execution_time', 0);
 		set_time_limit(0);
 		$logFile = $this->root . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'log.txt';
-		$windowsScript = $this->root . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'windows-update.bat ' . $branch . ' > ' . $logFile . ' 2>&1';
+		$windowsScript = $this->root . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'windows-update.bat ' . $branch . ' ' . $this->getGithubRepo() . ' > ' . $logFile . ' 2>&1';
 		$windowsUpdate = shell_exec($windowsScript);
 		$this->removeUpdateStatusFile();
 		if ($windowsUpdate) {
@@ -151,7 +190,7 @@ trait UpdateFunctions
 		set_time_limit(0);
 		$logFile = $this->root . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'log.txt';
 		$script = $this->root . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'linux-update.sh';
-		$scriptExec = $script . ' ' . $branch . ' > ' . $logFile . ' 2>&1';
+		$scriptExec = 'GITHUB_REPO=' . escapeshellarg($this->getGithubRepo()) . ' ' . $script . ' ' . escapeshellarg($branch) . ' > ' . $logFile . ' 2>&1';
 		$checkScript = $this->testScriptFilePermissions($script);
 		if (!$checkScript) {
 			$this->setResponse(500, 'Update script permissions error');
@@ -184,9 +223,10 @@ trait UpdateFunctions
 		if ($notWritable == false) {
 			ini_set('max_execution_time', 0);
 			set_time_limit(0);
-			$url = 'https://github.com/causefx/Organizr/archive/' . $branch . '.zip';
+			$url = 'https://github.com/' . $this->getGithubRepo() . '/archive/' . $branch . '.zip';
 			$file = "upgrade.zip";
-			$source = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'upgrade' . DIRECTORY_SEPARATOR . 'Organizr-' . str_replace('v2', '2', $branch) . DIRECTORY_SEPARATOR;
+			$repoName = explode('/', $this->getGithubRepo())[1];
+			$source = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'upgrade' . DIRECTORY_SEPARATOR . $repoName . '-' . str_replace('v2', '2', $branch) . DIRECTORY_SEPARATOR;
 			$cleanup = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . "upgrade" . DIRECTORY_SEPARATOR;
 			$destination = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
 			switch ($stage) {

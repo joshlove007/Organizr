@@ -36,10 +36,17 @@ if [[ $(grep -c "location /api/v2 {" /config/nginx/site-confs/default) -eq 0 ]];
   printf "Api location for api version 2 is not found.\nPlease visit https://organizr.app/v2-api and follow the instructions.\n"
 fi
 
-# Sync site from the code baked into this image (see docker/Dockerfile)
+# Sync site to the newest of: the code baked into this image, and the update source on GitHub.
+# Restarting the container therefore updates Organizr, like the official image does, and a
+# restart never rolls back an in-place update (Settings > Update Now) to older baked code.
 SRC=/app/organizr
 DEST=/config/www/organizr
 BRANCH="$(cat /Docker.txt)"
+REPO="${ORGANIZR_REPO:-joshlove007/Organizr}"
+if [[ -f "$DEST/data/config/config.php" ]]; then
+  CONFIGURED=$(sed -n "s/^[[:space:]]*'githubRepo' => '\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)',.*/\1/p" "$DEST/data/config/config.php" | head -n 1)
+  [[ -n "$CONFIGURED" ]] && REPO="$CONFIGURED"
+fi
 git config --global --add safe.directory /config/www
 git config --global --add safe.directory "$DEST"
 git config --global --add safe.directory "$SRC"
@@ -58,14 +65,29 @@ else
     echo '-----------------------'
     rm -f "$DEST/.git/index.lock"
   fi
-  # Untracked files (data/, custom plugins/themes, user images) are left alone.
-  git -C "$DEST" fetch -q --no-tags "$SRC" HEAD || exit 1
-  git -C "$DEST" symbolic-ref HEAD "refs/heads/$BRANCH"
-  git -C "$DEST" reset -q --hard FETCH_HEAD || exit 1
-  if git -C "$DEST" remote | grep -qx origin; then
-    git -C "$DEST" remote set-url origin "https://github.com/joshlove007/Organizr"
+  git -C "$DEST" fetch -q --no-tags "$SRC" "+HEAD:refs/organizr/baked" || exit 1
+  TARGET=refs/organizr/baked
+  if timeout 60 git -C "$DEST" fetch -q --no-tags "https://github.com/$REPO" "+$BRANCH:refs/organizr/remote"; then
+    if git -C "$DEST" merge-base --is-ancestor refs/organizr/remote refs/organizr/baked; then
+      echo "The image is at or ahead of $REPO $BRANCH"
+    else
+      TARGET=refs/organizr/remote
+      echo "Using the latest $REPO $BRANCH"
+    fi
   else
-    git -C "$DEST" remote add origin "https://github.com/joshlove007/Organizr"
+    echo "Could not reach $REPO on GitHub, using the code in the image"
+  fi
+  git -C "$DEST" symbolic-ref HEAD "refs/heads/$BRANCH"
+  if git -C "$DEST" rev-parse -q --verify HEAD >/dev/null && git -C "$DEST" merge-base --is-ancestor "$TARGET" HEAD; then
+    echo "Already up to date"
+  else
+    # Untracked files (data/, custom plugins/themes, user images) are left alone.
+    git -C "$DEST" reset -q --hard "$TARGET" || exit 1
+  fi
+  if git -C "$DEST" remote | grep -qx origin; then
+    git -C "$DEST" remote set-url origin "https://github.com/$REPO"
+  else
+    git -C "$DEST" remote add origin "https://github.com/$REPO"
   fi
   git -C "$DEST" rev-parse HEAD >"$DEST/Github.txt"
   echo "Organizr is at $(cat "$DEST/Github.txt")"
