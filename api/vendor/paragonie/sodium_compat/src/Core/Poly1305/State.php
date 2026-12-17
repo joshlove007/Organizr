@@ -80,6 +80,29 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
     }
 
     /**
+     * Zero internal buffer upon destruction
+     */
+    public function __destruct()
+    {
+        $this->r[0] ^= $this->r[0];
+        $this->r[1] ^= $this->r[1];
+        $this->r[2] ^= $this->r[2];
+        $this->r[3] ^= $this->r[3];
+        $this->r[4] ^= $this->r[4];
+        $this->h[0] ^= $this->h[0];
+        $this->h[1] ^= $this->h[1];
+        $this->h[2] ^= $this->h[2];
+        $this->h[3] ^= $this->h[3];
+        $this->h[4] ^= $this->h[4];
+        $this->pad[0] ^= $this->pad[0];
+        $this->pad[1] ^= $this->pad[1];
+        $this->pad[2] ^= $this->pad[2];
+        $this->pad[3] ^= $this->pad[3];
+        $this->leftover = 0;
+        $this->final = true;
+    }
+
+    /**
      * @internal You should not use this directly from another application
      *
      * @param string $message
@@ -90,6 +113,9 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
     public function update($message = '')
     {
         $bytes = self::strlen($message);
+        if ($bytes < 1) {
+            return $this;
+        }
 
         /* handle leftover */
         if ($this->leftover) {
@@ -111,7 +137,7 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
             }
 
             $this->blocks(
-                static::intArrayToString($this->buffer),
+                self::intArrayToString($this->buffer),
                 ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE
             );
             $this->leftover = 0;
@@ -121,14 +147,10 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
         if ($bytes >= ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE) {
             /** @var int $want */
             $want = $bytes & ~(ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE - 1);
-            if ($want >= ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE) {
-                $block = self::substr($message, 0, $want);
-                if (self::strlen($block) >= ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE) {
-                    $this->blocks($block, $want);
-                    $message = self::substr($message, $want);
-                    $bytes = self::strlen($message);
-                }
-            }
+            // blocks() reads only the requested number of bytes.
+            $this->blocks($message, $want);
+            $message = self::substr($message, $want);
+            $bytes -= $want;
         }
 
         /* store leftover */
@@ -163,10 +185,10 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
         $r3 = (int) $this->r[3];
         $r4 = (int) $this->r[4];
 
-        $s1 = self::mul($r1, 5, 3);
-        $s2 = self::mul($r2, 5, 3);
-        $s3 = self::mul($r3, 5, 3);
-        $s4 = self::mul($r4, 5, 3);
+        $s1 = ($r1 << 2) + $r1;
+        $s2 = ($r2 << 2) + $r2;
+        $s3 = ($r3 << 2) + $r3;
+        $s4 = ($r4 << 2) + $r4;
 
         $h0 = $this->h[0];
         $h1 = $this->h[1];
@@ -174,54 +196,47 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
         $h3 = $this->h[3];
         $h4 = $this->h[4];
 
+        $offset = 0;
         while ($bytes >= ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE) {
             /* h += m[i] */
-            $h0 +=  self::load_4(self::substr($message, 0, 4))       & 0x3ffffff;
-            $h1 += (self::load_4(self::substr($message, 3, 4)) >> 2) & 0x3ffffff;
-            $h2 += (self::load_4(self::substr($message, 6, 4)) >> 4) & 0x3ffffff;
-            $h3 += (self::load_4(self::substr($message, 9, 4)) >> 6) & 0x3ffffff;
-            $h4 += (self::load_4(self::substr($message, 12, 4)) >> 8) | $hibit;
+            $h0 +=  self::load_4(self::substr($message, $offset, 4))       & 0x3ffffff;
+            $h1 += (self::load_4(self::substr($message, $offset + 3, 4)) >> 2) & 0x3ffffff;
+            $h2 += (self::load_4(self::substr($message, $offset + 6, 4)) >> 4) & 0x3ffffff;
+            $h3 += (self::load_4(self::substr($message, $offset + 9, 4)) >> 6) & 0x3ffffff;
+            $h4 += (self::load_4(self::substr($message, $offset + 12, 4)) >> 8) | $hibit;
 
             /* h *= r */
-            $d0 = (
-                self::mul($h0, $r0, 31) +
-                self::mul($h1, $s4, 31) +
-                self::mul($h2, $s3, 31) +
-                self::mul($h3, $s2, 31) +
-                self::mul($h4, $s1, 31)
-            );
-
-            $d1 = (
-                self::mul($h0, $r1, 31) +
-                self::mul($h1, $r0, 31) +
-                self::mul($h2, $s4, 31) +
-                self::mul($h3, $s3, 31) +
-                self::mul($h4, $s2, 31)
-            );
-
-            $d2 = (
-                self::mul($h0, $r2, 31) +
-                self::mul($h1, $r1, 31) +
-                self::mul($h2, $r0, 31) +
-                self::mul($h3, $s4, 31) +
-                self::mul($h4, $s3, 31)
-            );
-
-            $d3 = (
-                self::mul($h0, $r3, 31) +
-                self::mul($h1, $r2, 31) +
-                self::mul($h2, $r1, 31) +
-                self::mul($h3, $r0, 31) +
-                self::mul($h4, $s4, 31)
-            );
-
-            $d4 = (
-                self::mul($h0, $r4, 31) +
-                self::mul($h1, $r3, 31) +
-                self::mul($h2, $r2, 31) +
-                self::mul($h3, $r1, 31) +
-                self::mul($h4, $r0, 31)
-            );
+            if (ParagonIE_Sodium_Compat::$fastMult) {
+                $d0 = $h0 * $r0 + $s4 * $h1 + $s3 * $h2 + $s2 * $h3 + $s1 * $h4;
+                $d1 = $h0 * $r1 + $h1 * $r0 + $s4 * $h2 + $s3 * $h3 + $s2 * $h4;
+                $d2 = $h0 * $r2 + $h1 * $r1 + $h2 * $r0 + $s4 * $h3 + $s3 * $h4;
+                $d3 = $h0 * $r3 + $h1 * $r2 + $h2 * $r1 + $h3 * $r0 + $s4 * $h4;
+                $d4 = $h0 * $r4 + $h1 * $r3 + $h2 * $r2 + $h3 * $r1 + $h4 * $r0;
+            } else {
+                $d0 = $d1 = $d2 = $d3 = $d4 = 0;
+                // Accumulate all five sums using the same fixed-width bit scan.
+                for ($bit = 27; $bit >= 0; --$bit) {
+                    $hMask1 = -(($h1 >> $bit) & 1);
+                    $hMask2 = -(($h2 >> $bit) & 1);
+                    $hMask3 = -(($h3 >> $bit) & 1);
+                    $hMask4 = -(($h4 >> $bit) & 1);
+                    $rMask0 = -(($r0 >> $bit) & 1);
+                    $rMask1 = -(($r1 >> $bit) & 1);
+                    $rMask2 = -(($r2 >> $bit) & 1);
+                    $rMask3 = -(($r3 >> $bit) & 1);
+                    $rMask4 = -(($r4 >> $bit) & 1);
+                    $d0 = ($d0 << 1)
+                        + ($h0 & $rMask0) + ($s4 & $hMask1) + ($s3 & $hMask2) + ($s2 & $hMask3) + ($s1 & $hMask4);
+                    $d1 = ($d1 << 1)
+                        + ($h0 & $rMask1) + ($h1 & $rMask0) + ($s4 & $hMask2) + ($s3 & $hMask3) + ($s2 & $hMask4);
+                    $d2 = ($d2 << 1)
+                        + ($h0 & $rMask2) + ($h1 & $rMask1) + ($h2 & $rMask0) + ($s4 & $hMask3) + ($s3 & $hMask4);
+                    $d3 = ($d3 << 1)
+                        + ($h0 & $rMask3) + ($h1 & $rMask2) + ($h2 & $rMask1) + ($h3 & $rMask0) + ($s4 & $hMask4);
+                    $d4 = ($d4 << 1)
+                        + ($h0 & $rMask4) + ($h1 & $rMask3) + ($h2 & $rMask2) + ($h3 & $rMask1) + ($h4 & $rMask0);
+                }
+            }
 
             /* (partial) h %= p */
             /** @var int $c */
@@ -252,7 +267,7 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
             $c = $d4 >> 26;
             /** @var int $h4 */
             $h4 = $d4 & 0x3ffffff;
-            $h0 += (int) self::mul($c, 5, 3);
+            $h0 += ($c << 2) + $c;
 
             /** @var int $c */
             $c = $h0 >> 26;
@@ -260,11 +275,7 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
             $h0 &= 0x3ffffff;
             $h1 += $c;
 
-            // Chop off the left 32 bytes.
-            $message = self::substr(
-                $message,
-                ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE
-            );
+            $offset += ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE;
             $bytes -= ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE;
         }
 
@@ -296,7 +307,7 @@ class ParagonIE_Sodium_Core_Poly1305_State extends ParagonIE_Sodium_Core_Util
             $this->final = true;
             $this->blocks(
                 self::substr(
-                    static::intArrayToString($this->buffer),
+                    self::intArrayToString($this->buffer),
                     0,
                     ParagonIE_Sodium_Core_Poly1305::BLOCK_SIZE
                 ),

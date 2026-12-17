@@ -9,6 +9,8 @@ if (class_exists('ParagonIE_Sodium_Core_Util', false)) {
  */
 abstract class ParagonIE_Sodium_Core_Util
 {
+    const U32_MAX = 0xFFFFFFFF;
+
     /**
      * @param int $integer
      * @param int $size (16, 32, 64)
@@ -34,6 +36,28 @@ abstract class ParagonIE_Sodium_Core_Util
     }
 
     /**
+     * @param string $a
+     * @param string $b
+     * @return string
+     * @throws SodiumException
+     */
+    public static function andStrings($a, $b)
+    {
+        /* Type checks: */
+        if (!is_string($a)) {
+            throw new TypeError('Argument 1 must be a string');
+        }
+        if (!is_string($b)) {
+            throw new TypeError('Argument 2 must be a string');
+        }
+        $len = self::strlen($a);
+        if (self::strlen($b) !== $len) {
+            throw new SodiumException('Both strings must be of equal length to combine with bitwise AND');
+        }
+        return $a & $b;
+    }
+
+    /**
      * Convert a binary string into a hexadecimal string without cache-timing
      * leaks
      *
@@ -48,6 +72,25 @@ abstract class ParagonIE_Sodium_Core_Util
         /* Type checks: */
         if (!is_string($binaryString)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($binaryString) . ' given.');
+        }
+
+        if (PHP_INT_SIZE === 8) {
+            $hex = '';
+            $len = self::strlen($binaryString);
+            for ($i = 0; $i < $len; $i += 2) {
+                $hasPair = $i + 1 < $len;
+                /** @var int $word */
+                $chunk = PHP_VERSION_ID >= 70100
+                    ? unpack($hasPair ? 'v' : 'C', $binaryString, $i)
+                    : unpack($hasPair ? 'v' : 'C', self::substr($binaryString, $i, $hasPair ? 2 : 1));
+                $word = $chunk[1];
+                $nibbles = (($word & 0x00f0) >> 4) | (($word & 0x000f) << 8)
+                    | (($word & 0xf000) << 4) | (($word & 0x0f00) << 16);
+                $letters = ((($nibbles | 0x80808080) - 0x0a0a0a0a) & 0x80808080);
+                $ascii = $nibbles + 0x30303030 + (($letters - ($letters >> 7)) & 0x27272727);
+                $hex .= pack($hasPair ? 'V' : 'v', $ascii);
+            }
+            return $hex;
         }
 
         $hex = '';
@@ -157,6 +200,8 @@ abstract class ParagonIE_Sodium_Core_Util
             $len = max($leftLen, $rightLen);
             $left = str_pad($left, $len, "\x00", STR_PAD_RIGHT);
             $right = str_pad($right, $len, "\x00", STR_PAD_RIGHT);
+        } elseif ($leftLen !== $rightLen) {
+            throw new SodiumException("Argument #1 and argument #2 must have the same length");
         }
 
         $gt = 0;
@@ -164,8 +209,12 @@ abstract class ParagonIE_Sodium_Core_Util
         $i = $len;
         while ($i !== 0) {
             --$i;
-            $gt |= ((self::chrToInt($right[$i]) - self::chrToInt($left[$i])) >> 8) & $eq;
-            $eq &= ((self::chrToInt($right[$i]) ^ self::chrToInt($left[$i])) - 1) >> 8;
+            $rightByte = unpack('C', $right[$i]);
+            $leftByte = unpack('C', $left[$i]);
+            $b = $rightByte[1];
+            $a = $leftByte[1];
+            $gt |= (($b - $a) >> 8) & $eq;
+            $eq &= (($b ^ $a) - 1) >> 8;
         }
         return ($gt + $gt + $eq) - 1;
     }
@@ -287,64 +336,93 @@ abstract class ParagonIE_Sodium_Core_Util
     }
 
     /**
+     * Catch hash_update() failures and throw instead of silently proceeding
+     *
+     * @param HashContext|resource &$hs
+     * @param string $data
+     * @return void
+     * @throws SodiumException
+     * @psalm-suppress PossiblyInvalidArgument
+     */
+    protected static function hash_update(&$hs, $data)
+    {
+        if (!hash_update($hs, $data)) {
+            throw new SodiumException('hash_update() failed');
+        }
+    }
+
+    /**
      * Convert a hexadecimal string into a binary string without cache-timing
      * leaks
      *
      * @internal You should not use this directly from another application
      *
      * @param string $hexString
+     * @param string $ignore
      * @param bool $strictPadding
      * @return string (raw binary)
-     * @throws RangeException
+     *
+     * @throws SodiumException
      * @throws TypeError
      */
-    public static function hex2bin($hexString, $strictPadding = false)
+    public static function hex2bin($hexString, $ignore = '', $strictPadding = false)
     {
         /* Type checks: */
         if (!is_string($hexString)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($hexString) . ' given.');
         }
-
-        /** @var int $hex_pos */
-        $hex_pos = 0;
-        /** @var string $bin */
-        $bin = '';
-        /** @var int $c_acc */
-        $c_acc = 0;
-        /** @var int $hex_len */
-        $hex_len = self::strlen($hexString);
-        /** @var int $state */
-        $state = 0;
-        if (($hex_len & 1) !== 0) {
-            if ($strictPadding) {
-                throw new RangeException(
-                    'Expected an even number of hexadecimal characters'
-                );
-            } else {
-                $hexString = '0' . $hexString;
-                ++$hex_len;
-            }
+        if (!is_string($ignore)) {
+            throw new TypeError('Argument 2 must be a string, ' . gettype($hexString) . ' given.');
         }
 
+        $hex_pos = 0;
+        $bin = '';
+        $c_acc = 0;
+        $hex_len = self::strlen($hexString);
+        $state = 0;
+
+        if (PHP_INT_SIZE === 8 && $ignore === '' && ($hex_len & 3) === 0) {
+            for ($offset = 0; $offset < $hex_len; $offset += 4) {
+                /** @var int $word */
+                $packed = PHP_VERSION_ID >= 70100
+                    ? unpack('V', $hexString, $offset)
+                    : unpack('V', self::substr($hexString, $offset, 4));
+                $word = $packed[1];
+                // Keep each byte lane independent during the alphabet checks.
+                $decimal = ($word & 0x7f7f7f7f) ^ 0x30303030;
+                $letters = ($word & 0x5f5f5f5f) | 0x80808080;
+                $isDecimal = 0x80808080 ^ ((($decimal | 0x80808080) - 0x0a0a0a0a) & 0x80808080);
+                $isAlpha = (($letters - 0x41414141) ^ ($letters - 0x47474747)) & 0x80808080;
+                if (((($isDecimal | $isAlpha) ^ 0x80808080) | ($word & 0x80808080)) !== 0) {
+                    throw new RangeException('hex2bin() only expects hexadecimal characters');
+                }
+                $nibbles = (($isDecimal - ($isDecimal >> 7)) & $decimal)
+                    | (($isAlpha - ($isAlpha >> 7)) & ($letters - 0x37373737));
+                $bin .= pack(
+                    'v',
+                    (($nibbles & 0x0f) << 4) | (($nibbles >> 8) & 0x0f)
+                    | (($nibbles >> 4) & 0xf000) | (($nibbles >> 16) & 0x0f00)
+                );
+            }
+            return $bin;
+        }
         $chunk = unpack('C*', $hexString);
         while ($hex_pos < $hex_len) {
             ++$hex_pos;
             /** @var int $c */
             $c = $chunk[$hex_pos];
-            /** @var int $c_num */
             $c_num = $c ^ 48;
-            /** @var int $c_num0 */
             $c_num0 = ($c_num - 10) >> 8;
-            /** @var int $c_alpha */
             $c_alpha = ($c & ~32) - 55;
-            /** @var int $c_alpha0 */
             $c_alpha0 = (($c_alpha - 10) ^ ($c_alpha - 16)) >> 8;
             if (($c_num0 | $c_alpha0) === 0) {
+                if ($ignore && $state === 0 && strpos($ignore, self::intToChr($c)) !== false) {
+                    continue;
+                }
                 throw new RangeException(
                     'hex2bin() only expects hexadecimal characters'
                 );
             }
-            /** @var int $c_val */
             $c_val = ($c_num0 & $c_num) | ($c_alpha & $c_alpha0);
             if ($state === 0) {
                 $c_acc = $c_val * 16;
@@ -352,6 +430,11 @@ abstract class ParagonIE_Sodium_Core_Util
                 $bin .= pack('C', $c_acc | $c_val);
             }
             $state ^= 1;
+        }
+        if ($strictPadding && $state !== 0) {
+            throw new SodiumException(
+                'Expected an even number of hexadecimal characters'
+            );
         }
         return $bin;
     }
@@ -366,7 +449,6 @@ abstract class ParagonIE_Sodium_Core_Util
      */
     public static function intArrayToString(array $ints)
     {
-        /** @var array<int, int> $args */
         $args = $ints;
         foreach ($args as $i => $v) {
             $args[$i] = (int) ($v & 0xff);
@@ -442,7 +524,7 @@ abstract class ParagonIE_Sodium_Core_Util
         }
         /** @var array<int, int> $unpacked */
         $unpacked = unpack('V', $string);
-        return (int) ($unpacked[1] & 0xffffffff);
+        return (int) $unpacked[1];
     }
 
     /**
@@ -498,10 +580,8 @@ abstract class ParagonIE_Sodium_Core_Util
      */
     public static function memcmp($left, $right)
     {
-        if (self::hashEquals($left, $right)) {
-            return 0;
-        }
-        return -1;
+        $e = (int) !self::hashEquals($left, $right);
+        return 0 - $e;
     }
 
     /**
@@ -527,12 +607,7 @@ abstract class ParagonIE_Sodium_Core_Util
             return (int) ($a * $b);
         }
 
-        static $defaultSize = null;
-        /** @var int $defaultSize */
-        if (!$defaultSize) {
-            /** @var int $defaultSize */
-            $defaultSize = (PHP_INT_SIZE << 3) - 1;
-        }
+        $defaultSize = (PHP_INT_SIZE << 3) - 1;
         if ($size < 1) {
             /** @var int $size */
             $size = $defaultSize;
@@ -549,7 +624,7 @@ abstract class ParagonIE_Sodium_Core_Util
          *
          * @var int
          */
-        $mask = -(($b >> ((int) $defaultSize)) & 1);
+        $mask = $b >> $defaultSize;
 
         /**
          * Ensure $b is a positive integer, without creating
@@ -566,10 +641,9 @@ abstract class ParagonIE_Sodium_Core_Util
          * This loop always runs 64 times when PHP_INT_SIZE is 8.
          */
         for ($i = $size; $i >= 0; --$i) {
-            $c += (int) ($a & -($b & 1));
-            $a <<= 1;
-            $b >>= 1;
+            $c = ($c << 1) + ($a & -(($b >> $i) & 1));
         }
+        $c = (int) @($c & -1);
 
         /**
          * If $b was negative, we then apply the same value to $c here.
@@ -596,7 +670,11 @@ abstract class ParagonIE_Sodium_Core_Util
     {
         $high = 0;
         /** @var int $low */
-        $low = $num & 0xffffffff;
+        if (PHP_INT_SIZE === 4) {
+            $low = (int) $num;
+        } else {
+            $low = $num & 0xffffffff;
+        }
 
         if ((+(abs($num))) >= 1) {
             if ($num > 0) {
@@ -817,7 +895,7 @@ abstract class ParagonIE_Sodium_Core_Util
         } else {
             $sub = (string) substr($str, $start, $length);
         }
-        if (isset($sub)) {
+        if ($sub !== '') {
             return $sub;
         }
         return '';
@@ -903,6 +981,9 @@ abstract class ParagonIE_Sodium_Core_Util
      *
      * @internal You should not use this directly from another application
      *
+     * Note: MB_OVERLOAD_STRING === 2, but we don't reference the constant
+     * (for nuisance-free PHP 8 support)
+     *
      * @return bool
      */
     protected static function isMbStringOverride()
@@ -910,9 +991,15 @@ abstract class ParagonIE_Sodium_Core_Util
         static $mbstring = null;
 
         if ($mbstring === null) {
+            if (!defined('MB_OVERLOAD_STRING')) {
+                $mbstring = false;
+                return $mbstring;
+            }
             $mbstring = extension_loaded('mbstring')
+                && defined('MB_OVERLOAD_STRING')
                 &&
-            ((int) (ini_get('mbstring.func_overload')) & MB_OVERLOAD_STRING);
+            ((int) (ini_get('mbstring.func_overload')) & 2);
+            // MB_OVERLOAD_STRING === 2
         }
         /** @var bool $mbstring */
 

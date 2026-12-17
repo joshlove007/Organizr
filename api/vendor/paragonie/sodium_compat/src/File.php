@@ -25,8 +25,13 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    public static function box($inputFile, $outputFile, $nonce, $keyPair)
-    {
+    public static function box(
+        $inputFile,
+        $outputFile,
+        $nonce,
+        #[\SensitiveParameter]
+        $keyPair
+    ) {
         /* Type checks: */
         if (!is_string($inputFile)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($inputFile) . ' given.');
@@ -91,8 +96,13 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    public static function box_open($inputFile, $outputFile, $nonce, $keypair)
-    {
+    public static function box_open(
+        $inputFile,
+        $outputFile,
+        $nonce,
+        #[\SensitiveParameter]
+        $keypair
+    ) {
         /* Type checks: */
         if (!is_string($inputFile)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($inputFile) . ' given.');
@@ -115,6 +125,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new TypeError('Argument 4 must be CRYPTO_BOX_KEYPAIRBYTES bytes');
         }
 
+        if (!file_exists($inputFile)) {
+            throw new SodiumException('Input file does not exist');
+        }
         /** @var int $size */
         $size = filesize($inputFile);
         if (!is_int($size)) {
@@ -127,21 +140,39 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new SodiumException('Could not open input file for reading');
         }
 
-        /** @var resource $ofp */
-        $ofp = fopen($outputFile, 'wb');
-        if (!is_resource($ofp)) {
+        /** @var resource $destination */
+        $destination = self::openOutputFile($outputFile);
+        if (!is_resource($destination)) {
             fclose($ifp);
             throw new SodiumException('Could not open output file for writing');
         }
+        /** @var resource $ofp */
+        $ofp = tmpfile();
+        if (!is_resource($ofp)) {
+            fclose($ifp);
+            fclose($destination);
+            throw new SodiumException('Could not open temporary output file for writing');
+        }
 
-        $res = self::box_decrypt($ifp, $ofp, $size, $nonce, $keypair);
+        try {
+            $res = self::box_decrypt($ifp, $ofp, $size, $nonce, $keypair);
+            self::commitAuthenticatedOutput($ofp, $destination);
+        } catch (Exception $ex) {
+            fclose($ifp);
+            fclose($ofp);
+            fclose($destination);
+            throw $ex;
+        }
         fclose($ifp);
         fclose($ofp);
+        fclose($destination);
         try {
             ParagonIE_Sodium_Compat::memzero($nonce);
             ParagonIE_Sodium_Compat::memzero($ephKeypair);
         } catch (SodiumException $ex) {
-            unset($ephKeypair);
+            if (isset($ephKeypair)) {
+                unset($ephKeypair);
+            }
         }
         return $res;
     }
@@ -159,8 +190,12 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    public static function box_seal($inputFile, $outputFile, $publicKey)
-    {
+    public static function box_seal(
+        $inputFile,
+        $outputFile,
+        #[\SensitiveParameter]
+        $publicKey
+    ) {
         /* Type checks: */
         if (!is_string($inputFile)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($inputFile) . ' given.');
@@ -177,6 +212,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new TypeError('Argument 3 must be CRYPTO_BOX_PUBLICKEYBYTES bytes');
         }
 
+        if (!file_exists($inputFile)) {
+            throw new SodiumException('Input file does not exist');
+        }
         /** @var int $size */
         $size = filesize($inputFile);
         if (!is_int($size)) {
@@ -190,7 +228,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         }
 
         /** @var resource $ofp */
-        $ofp = fopen($outputFile, 'wb');
+        $ofp = @fopen($outputFile, 'wb');
         if (!is_resource($ofp)) {
             fclose($ifp);
             throw new SodiumException('Could not open output file for writing');
@@ -241,6 +279,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             ParagonIE_Sodium_Compat::memzero($nonce);
             ParagonIE_Sodium_Compat::memzero($ephKeypair);
         } catch (SodiumException $ex) {
+            /** @psalm-suppress PossiblyUndefinedVariable */
             unset($ephKeypair);
         }
         return $res;
@@ -262,8 +301,12 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    public static function box_seal_open($inputFile, $outputFile, $ecdhKeypair)
-    {
+    public static function box_seal_open(
+        $inputFile,
+        $outputFile,
+        #[\SensitiveParameter]
+        $ecdhKeypair
+    ) {
         /* Type checks: */
         if (!is_string($inputFile)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($inputFile) . ' given.');
@@ -282,6 +325,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
 
         $publicKey = ParagonIE_Sodium_Compat::crypto_box_publickey($ecdhKeypair);
 
+        if (!file_exists($inputFile)) {
+            throw new SodiumException('Input file does not exist');
+        }
         /** @var int $size */
         $size = filesize($inputFile);
         if (!is_int($size)) {
@@ -294,20 +340,13 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new SodiumException('Could not open input file for reading');
         }
 
-        /** @var resource $ofp */
-        $ofp = fopen($outputFile, 'wb');
-        if (!is_resource($ofp)) {
-            fclose($ifp);
-            throw new SodiumException('Could not open output file for writing');
-        }
-
         $ephemeralPK = fread($ifp, ParagonIE_Sodium_Compat::CRYPTO_BOX_PUBLICKEYBYTES);
         if (!is_string($ephemeralPK)) {
+            fclose($ifp);
             throw new SodiumException('Could not read input file');
         }
         if (self::strlen($ephemeralPK) !== ParagonIE_Sodium_Compat::CRYPTO_BOX_PUBLICKEYBYTES) {
             fclose($ifp);
-            fclose($ofp);
             throw new SodiumException('Could not read public key from sealed file');
         }
 
@@ -321,14 +360,39 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             $ephemeralPK
         );
 
-        $res = self::box_decrypt($ifp, $ofp, $size, $nonce, $msgKeypair);
+        /** @var resource $destination */
+        $destination = self::openOutputFile($outputFile);
+        if (!is_resource($destination)) {
+            fclose($ifp);
+            throw new SodiumException('Could not open output file for writing');
+        }
+        /** @var resource $ofp */
+        $ofp = tmpfile();
+        if (!is_resource($ofp)) {
+            fclose($ifp);
+            fclose($destination);
+            throw new SodiumException('Could not open temporary output file for writing');
+        }
+
+        try {
+            $res = self::box_decrypt($ifp, $ofp, $size, $nonce, $msgKeypair);
+            self::commitAuthenticatedOutput($ofp, $destination);
+        } catch (Exception $ex) {
+            fclose($ifp);
+            fclose($ofp);
+            fclose($destination);
+            throw $ex;
+        }
         fclose($ifp);
         fclose($ofp);
+        fclose($destination);
         try {
             ParagonIE_Sodium_Compat::memzero($nonce);
             ParagonIE_Sodium_Compat::memzero($ephKeypair);
         } catch (SodiumException $ex) {
-            unset($ephKeypair);
+            if (isset($ephKeypair)) {
+                unset($ephKeypair);
+            }
         }
         return $res;
     }
@@ -345,8 +409,12 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws TypeError
      * @psalm-suppress FailedTypeResolution
      */
-    public static function generichash($filePath, $key = '', $outputLength = 32)
-    {
+    public static function generichash(
+        $filePath,
+        #[\SensitiveParameter]
+        $key = '',
+        $outputLength = 32
+    ) {
         /* Type checks: */
         if (!is_string($filePath)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($filePath) . ' given.');
@@ -381,6 +449,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new SodiumException('Argument 3 must be at least CRYPTO_GENERICHASH_BYTES_MAX');
         }
 
+        if (!file_exists($filePath)) {
+            throw new SodiumException('File does not exist');
+        }
         /** @var int $size */
         $size = filesize($filePath);
         if (!is_int($size)) {
@@ -423,8 +494,13 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    public static function secretbox($inputFile, $outputFile, $nonce, $key)
-    {
+    public static function secretbox(
+        $inputFile,
+        $outputFile,
+        $nonce,
+        #[\SensitiveParameter]
+        $key
+    ) {
         /* Type checks: */
         if (!is_string($inputFile)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($inputFile) . ' given..');
@@ -447,6 +523,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new TypeError('Argument 4 must be CRYPTO_SECRETBOX_KEYBYTES bytes');
         }
 
+        if (!file_exists($inputFile)) {
+            throw new SodiumException('Input file does not exist');
+        }
         /** @var int $size */
         $size = filesize($inputFile);
         if (!is_int($size)) {
@@ -454,7 +533,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         }
 
         /** @var resource $ifp */
-        $ifp = fopen($inputFile, 'rb');
+        $ifp = @fopen($inputFile, 'rb');
         if (!is_resource($ifp)) {
             throw new SodiumException('Could not open input file for reading');
         }
@@ -488,8 +567,13 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    public static function secretbox_open($inputFile, $outputFile, $nonce, $key)
-    {
+    public static function secretbox_open(
+        $inputFile,
+        $outputFile,
+        $nonce,
+        #[\SensitiveParameter]
+        $key
+    ) {
         /* Type checks: */
         if (!is_string($inputFile)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($inputFile) . ' given.');
@@ -506,12 +590,15 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
 
         /* Input validation: */
         if (self::strlen($nonce) !== ParagonIE_Sodium_Compat::CRYPTO_SECRETBOX_NONCEBYTES) {
-            throw new TypeError('Argument 4 must be CRYPTO_SECRETBOX_NONCEBYTES bytes');
+            throw new TypeError('Argument 3 must be CRYPTO_SECRETBOX_NONCEBYTES bytes');
         }
         if (self::strlen($key) !== ParagonIE_Sodium_Compat::CRYPTO_SECRETBOX_KEYBYTES) {
-            throw new TypeError('Argument 4 must be CRYPTO_SECRETBOXBOX_KEYBYTES bytes');
+            throw new TypeError('Argument 4 must be CRYPTO_SECRETBOX_KEYBYTES bytes');
         }
 
+        if (!file_exists($inputFile)) {
+            throw new SodiumException('Input file does not exist');
+        }
         /** @var int $size */
         $size = filesize($inputFile);
         if (!is_int($size)) {
@@ -524,19 +611,36 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new SodiumException('Could not open input file for reading');
         }
 
-        /** @var resource $ofp */
-        $ofp = fopen($outputFile, 'wb');
-        if (!is_resource($ofp)) {
+        /** @var resource $destination */
+        $destination = self::openOutputFile($outputFile);
+        if (!is_resource($destination)) {
             fclose($ifp);
             throw new SodiumException('Could not open output file for writing');
         }
+        /** @var resource $ofp */
+        $ofp = tmpfile();
+        if (!is_resource($ofp)) {
+            fclose($ifp);
+            fclose($destination);
+            throw new SodiumException('Could not open temporary output file for writing');
+        }
 
-        $res = self::secretbox_decrypt($ifp, $ofp, $size, $nonce, $key);
+        try {
+            $res = self::secretbox_decrypt($ifp, $ofp, $size, $nonce, $key);
+            self::commitAuthenticatedOutput($ofp, $destination);
+        } catch (Exception $ex) {
+            fclose($ifp);
+            fclose($ofp);
+            fclose($destination);
+            throw $ex;
+        }
         fclose($ifp);
         fclose($ofp);
+        fclose($destination);
         try {
             ParagonIE_Sodium_Compat::memzero($key);
         } catch (SodiumException $ex) {
+            /** @psalm-suppress PossiblyUndefinedVariable */
             unset($key);
         }
         return $res;
@@ -554,8 +658,11 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    public static function sign($filePath, $secretKey)
-    {
+    public static function sign(
+        $filePath,
+        #[\SensitiveParameter]
+        $secretKey
+    ) {
         /* Type checks: */
         if (!is_string($filePath)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($filePath) . ' given.');
@@ -572,6 +679,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             return self::sign_core32($filePath, $secretKey);
         }
 
+        if (!file_exists($filePath)) {
+            throw new SodiumException('File does not exist');
+        }
         /** @var int $size */
         $size = filesize($filePath);
         if (!is_int($size)) {
@@ -590,9 +700,8 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         $az[0] = self::intToChr(self::chrToInt($az[0]) & 248);
         $az[31] = self::intToChr((self::chrToInt($az[31]) & 63) | 64);
 
-        /** @var resource $hs */
         $hs = hash_init('sha512');
-        hash_update($hs, self::substr($az, 32, 32));
+        self::hash_update($hs, self::substr($az, 32, 32));
         /** @var resource $hs */
         $hs = self::updateHashWithFile($hs, $fp, $size);
 
@@ -610,10 +719,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             ParagonIE_Sodium_Core_Ed25519::ge_scalarmult_base($nonce)
         );
 
-        /** @var resource $hs */
         $hs = hash_init('sha512');
-        hash_update($hs, self::substr($sig, 0, 32));
-        hash_update($hs, self::substr($pk, 0, 32));
+        self::hash_update($hs, self::substr($sig, 0, 32));
+        self::hash_update($hs, self::substr($pk, 0, 32));
         /** @var resource $hs */
         $hs = self::updateHashWithFile($hs, $fp, $size);
 
@@ -652,8 +760,11 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws TypeError
      * @throws Exception
      */
-    public static function verify($sig, $filePath, $publicKey)
-    {
+    public static function verify(
+        $sig,
+        $filePath,
+        $publicKey
+    ) {
         /* Type checks: */
         if (!is_string($sig)) {
             throw new TypeError('Argument 1 must be a string, ' . gettype($sig) . ' given.');
@@ -681,7 +792,11 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         }
 
         /* Security checks */
-        if (ParagonIE_Sodium_Core_Ed25519::check_S_lt_L(self::substr($sig, 32, 32))) {
+        if (
+            (ParagonIE_Sodium_Core_Ed25519::chrToInt($sig[63]) & 240)
+                &&
+            ParagonIE_Sodium_Core_Ed25519::check_S_lt_L(self::substr($sig, 32, 32))
+        ) {
             throw new SodiumException('S < L - Invalid signature');
         }
         if (ParagonIE_Sodium_Core_Ed25519::small_order($sig)) {
@@ -698,6 +813,9 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             throw new SodiumException('All zero public key');
         }
 
+        if (!file_exists($filePath)) {
+            throw new SodiumException('File does not exist');
+        }
         /** @var int $size */
         $size = filesize($filePath);
         if (!is_int($size)) {
@@ -715,31 +833,41 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
 
         // Set ParagonIE_Sodium_Compat::$fastMult to true to speed up verification.
         ParagonIE_Sodium_Compat::$fastMult = true;
+        try {
+            if (ParagonIE_Sodium_Core_Ed25519::small_order($publicKey)) {
+                throw new SodiumException('Public key has small order');
+            }
+            /** @var ParagonIE_Sodium_Core_Curve25519_Ge_P3 $A */
+            $A = ParagonIE_Sodium_Core_Ed25519::ge_frombytes_negate_vartime($publicKey);
+            if (!ParagonIE_Sodium_Core_Ed25519::is_on_main_subgroup($A)) {
+                throw new SodiumException('Public key is not on a member of the main subgroup');
+            }
 
-        /** @var ParagonIE_Sodium_Core_Curve25519_Ge_P3 $A */
-        $A = ParagonIE_Sodium_Core_Ed25519::ge_frombytes_negate_vartime($publicKey);
+            $hs = hash_init('sha512');
+            self::hash_update($hs, self::substr($sig, 0, 32));
+            self::hash_update($hs, self::substr($publicKey, 0, 32));
+            /** @var resource $hs */
+            $hs = self::updateHashWithFile($hs, $fp, $size);
+            /** @var string $hDigest */
+            $hDigest = hash_final($hs, true);
 
-        /** @var resource $hs */
-        $hs = hash_init('sha512');
-        hash_update($hs, self::substr($sig, 0, 32));
-        hash_update($hs, self::substr($publicKey, 0, 32));
-        /** @var resource $hs */
-        $hs = self::updateHashWithFile($hs, $fp, $size);
-        /** @var string $hDigest */
-        $hDigest = hash_final($hs, true);
+            /** @var string $h */
+            $h = ParagonIE_Sodium_Core_Ed25519::sc_reduce($hDigest) . self::substr($hDigest, 32);
 
-        /** @var string $h */
-        $h = ParagonIE_Sodium_Core_Ed25519::sc_reduce($hDigest) . self::substr($hDigest, 32);
+            /** @var ParagonIE_Sodium_Core_Curve25519_Ge_P2 $R */
+            $R = ParagonIE_Sodium_Core_Ed25519::ge_double_scalarmult_vartime(
+                $h,
+                $A,
+                self::substr($sig, 32)
+            );
 
-        /** @var ParagonIE_Sodium_Core_Curve25519_Ge_P2 $R */
-        $R = ParagonIE_Sodium_Core_Ed25519::ge_double_scalarmult_vartime(
-            $h,
-            $A,
-            self::substr($sig, 32)
-        );
-
-        /** @var string $rcheck */
-        $rcheck = ParagonIE_Sodium_Core_Ed25519::ge_tobytes($R);
+            /** @var string $rcheck */
+            $rcheck = ParagonIE_Sodium_Core_Ed25519::ge_tobytes($R);
+        } catch (Exception $ex) {
+            fclose($fp);
+            ParagonIE_Sodium_Compat::$fastMult = $orig;
+            throw $ex;
+        }
 
         // Close the file handle
         fclose($fp);
@@ -844,7 +972,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         if (!is_string($plaintext)) {
             throw new SodiumException('Could not read input file');
         }
-        $first32 = ftell($ifp);
+        $first32 = self::ftell($ifp);
 
         /** @var string $subkey */
         $subkey = ParagonIE_Sodium_Core_HSalsa20::hsalsa20($nonce, $key);
@@ -878,7 +1006,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         );
 
         // Pre-write 16 blank bytes for the Poly1305 tag
-        $start = ftell($ofp);
+        $start = self::ftell($ofp);
         fwrite($ofp, str_repeat("\x00", 16));
 
         /** @var string $c */
@@ -929,7 +1057,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             $block0 = null;
             $subkey = null;
         }
-        $end = ftell($ofp);
+        $end = self::ftell($ofp);
 
         /*
          * Write the Poly1305 authentication tag that provides integrity
@@ -1039,10 +1167,14 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    protected static function onetimeauth_verify(ParagonIE_Sodium_Core_Poly1305_State $state, $ifp, $tag = '', $mlen = 0)
-    {
+    protected static function onetimeauth_verify(
+        ParagonIE_Sodium_Core_Poly1305_State $state,
+        $ifp,
+        $tag = '',
+        $mlen = 0
+    ) {
         /** @var int $pos */
-        $pos = ftell($ifp);
+        $pos = self::ftell($ifp);
 
         /** @var int $iter */
         $iter = 1;
@@ -1069,13 +1201,42 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
     }
 
     /**
+     * @param string $outputFile
+     * @return resource|bool
+     */
+    protected static function openOutputFile($outputFile)
+    {
+        $destination = @fopen($outputFile, 'r+b');
+        return is_resource($destination) ? $destination : @fopen($outputFile, 'x+b');
+    }
+
+    /**
+     * @param resource $tmp
+     * @param resource $destination
+     * @return void
+     * @throws SodiumException
+     */
+    protected static function commitAuthenticatedOutput($tmp, $destination)
+    {
+        if (fseek($tmp, 0) !== 0) {
+            throw new SodiumException('Could not rewind temporary output file');
+        }
+        if (fseek($destination, 0) !== 0 || !ftruncate($destination, 0)) {
+            throw new SodiumException('Could not prepare output file for writing');
+        }
+        if (stream_copy_to_stream($tmp, $destination) === false) {
+            throw new SodiumException('Could not write to output file');
+        }
+    }
+
+    /**
      * Update a hash context with the contents of a file, without
      * loading the entire file into memory.
      *
-     * @param resource|object $hash
+     * @param resource|HashContext $hash
      * @param resource $fp
      * @param int $size
-     * @return mixed (resource on PHP < 7.2, object on PHP >= 7.2)
+     * @return resource|object Resource on PHP < 7.2, HashContext object on PHP >= 7.2
      * @throws SodiumException
      * @throws TypeError
      * @psalm-suppress PossiblyInvalidArgument
@@ -1091,12 +1252,12 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             if (!is_resource($hash)) {
                 throw new TypeError('Argument 1 must be a resource, ' . gettype($hash) . ' given.');
             }
-
         } else {
             if (!is_object($hash)) {
                 throw new TypeError('Argument 1 must be an object (PHP 7.2+), ' . gettype($hash) . ' given.');
             }
         }
+
         if (!is_resource($fp)) {
             throw new TypeError('Argument 2 must be a resource, ' . gettype($fp) . ' given.');
         }
@@ -1105,7 +1266,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         }
 
         /** @var int $originalPosition */
-        $originalPosition = ftell($fp);
+        $originalPosition = self::ftell($fp);
 
         // Move file pointer to beginning of file
         fseek($fp, 0, SEEK_SET);
@@ -1113,16 +1274,14 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             /** @var string|bool $message */
             $message = fread(
                 $fp,
-                ($size - $i) > self::BUFFER_SIZE
-                    ? $size - $i
-                    : self::BUFFER_SIZE
+                min($size - $i, self::BUFFER_SIZE)
             );
             if (!is_string($message)) {
                 throw new SodiumException('Unexpected error reading from file.');
             }
             /** @var string $message */
             /** @psalm-suppress InvalidArgument */
-            hash_update($hash, $message);
+            self::hash_update($hash, $message);
         }
         // Reset file pointer's position
         fseek($fp, $originalPosition, SEEK_SET);
@@ -1143,19 +1302,15 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      */
     private static function sign_core32($filePath, $secretKey)
     {
-        /** @var int|bool $size */
         $size = filesize($filePath);
         if (!is_int($size)) {
             throw new SodiumException('Could not obtain the file size');
         }
-        /** @var int $size */
 
-        /** @var resource|bool $fp */
         $fp = fopen($filePath, 'rb');
         if (!is_resource($fp)) {
             throw new SodiumException('Could not open input file for reading');
         }
-        /** @var resource $fp */
 
         /** @var string $az */
         $az = hash('sha512', self::substr($secretKey, 0, 32), true);
@@ -1163,40 +1318,28 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         $az[0] = self::intToChr(self::chrToInt($az[0]) & 248);
         $az[31] = self::intToChr((self::chrToInt($az[31]) & 63) | 64);
 
-        /** @var resource $hs */
         $hs = hash_init('sha512');
-        hash_update($hs, self::substr($az, 32, 32));
+        self::hash_update($hs, self::substr($az, 32, 32));
         /** @var resource $hs */
         $hs = self::updateHashWithFile($hs, $fp, $size);
 
-        /** @var string $nonceHash */
         $nonceHash = hash_final($hs, true);
-
-        /** @var string $pk */
         $pk = self::substr($secretKey, 32, 32);
-
-        /** @var string $nonce */
         $nonce = ParagonIE_Sodium_Core32_Ed25519::sc_reduce($nonceHash) . self::substr($nonceHash, 32);
-
-        /** @var string $sig */
         $sig = ParagonIE_Sodium_Core32_Ed25519::ge_p3_tobytes(
             ParagonIE_Sodium_Core32_Ed25519::ge_scalarmult_base($nonce)
         );
 
-        /** @var resource $hs */
         $hs = hash_init('sha512');
-        hash_update($hs, self::substr($sig, 0, 32));
-        hash_update($hs, self::substr($pk, 0, 32));
+        self::hash_update($hs, self::substr($sig, 0, 32));
+        self::hash_update($hs, self::substr($pk, 0, 32));
         /** @var resource $hs */
         $hs = self::updateHashWithFile($hs, $fp, $size);
 
-        /** @var string $hramHash */
         $hramHash = hash_final($hs, true);
 
-        /** @var string $hram */
         $hram = ParagonIE_Sodium_Core32_Ed25519::sc_reduce($hramHash);
 
-        /** @var string $sigAfter */
         $sigAfter = ParagonIE_Sodium_Core32_Ed25519::sc_muladd($hram, $az, $nonce);
 
         /** @var string $sig */
@@ -1234,6 +1377,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         if (ParagonIE_Sodium_Core32_Ed25519::small_order($sig)) {
             throw new SodiumException('Signature is on too small of an order');
         }
+
         if ((self::chrToInt($sig[63]) & 224) !== 0) {
             throw new SodiumException('Invalid signature');
         }
@@ -1264,31 +1408,41 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
 
         // Set ParagonIE_Sodium_Compat::$fastMult to true to speed up verification.
         ParagonIE_Sodium_Compat::$fastMult = true;
+        try {
+            if (ParagonIE_Sodium_Core32_Ed25519::small_order($publicKey)) {
+                throw new SodiumException('Public key has small order');
+            }
+            /** @var ParagonIE_Sodium_Core32_Curve25519_Ge_P3 $A */
+            $A = ParagonIE_Sodium_Core32_Ed25519::ge_frombytes_negate_vartime($publicKey);
+            if (!ParagonIE_Sodium_Core32_Ed25519::is_on_main_subgroup($A)) {
+                throw new SodiumException('Public key is not on a member of the main subgroup');
+            }
 
-        /** @var ParagonIE_Sodium_Core32_Curve25519_Ge_P3 $A */
-        $A = ParagonIE_Sodium_Core32_Ed25519::ge_frombytes_negate_vartime($publicKey);
+            $hs = hash_init('sha512');
+            self::hash_update($hs, self::substr($sig, 0, 32));
+            self::hash_update($hs, self::substr($publicKey, 0, 32));
+            /** @var resource $hs */
+            $hs = self::updateHashWithFile($hs, $fp, $size);
+            /** @var string $hDigest */
+            $hDigest = hash_final($hs, true);
 
-        /** @var resource $hs */
-        $hs = hash_init('sha512');
-        hash_update($hs, self::substr($sig, 0, 32));
-        hash_update($hs, self::substr($publicKey, 0, 32));
-        /** @var resource $hs */
-        $hs = self::updateHashWithFile($hs, $fp, $size);
-        /** @var string $hDigest */
-        $hDigest = hash_final($hs, true);
+            /** @var string $h */
+            $h = ParagonIE_Sodium_Core32_Ed25519::sc_reduce($hDigest) . self::substr($hDigest, 32);
 
-        /** @var string $h */
-        $h = ParagonIE_Sodium_Core32_Ed25519::sc_reduce($hDigest) . self::substr($hDigest, 32);
+            /** @var ParagonIE_Sodium_Core32_Curve25519_Ge_P2 $R */
+            $R = ParagonIE_Sodium_Core32_Ed25519::ge_double_scalarmult_vartime(
+                $h,
+                $A,
+                self::substr($sig, 32)
+            );
 
-        /** @var ParagonIE_Sodium_Core32_Curve25519_Ge_P2 $R */
-        $R = ParagonIE_Sodium_Core32_Ed25519::ge_double_scalarmult_vartime(
-            $h,
-            $A,
-            self::substr($sig, 32)
-        );
-
-        /** @var string $rcheck */
-        $rcheck = ParagonIE_Sodium_Core32_Ed25519::ge_tobytes($R);
+            /** @var string $rcheck */
+            $rcheck = ParagonIE_Sodium_Core32_Ed25519::ge_tobytes($R);
+        } catch (Exception $ex) {
+            fclose($fp);
+            ParagonIE_Sodium_Compat::$fastMult = $orig;
+            throw $ex;
+        }
 
         // Close the file handle
         fclose($fp);
@@ -1316,7 +1470,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         if (!is_string($plaintext)) {
             throw new SodiumException('Could not read input file');
         }
-        $first32 = ftell($ifp);
+        $first32 = self::ftell($ifp);
 
         /** @var string $subkey */
         $subkey = ParagonIE_Sodium_Core32_HSalsa20::hsalsa20($nonce, $key);
@@ -1350,7 +1504,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
         );
 
         // Pre-write 16 blank bytes for the Poly1305 tag
-        $start = ftell($ofp);
+        $start = self::ftell($ofp);
         fwrite($ofp, str_repeat("\x00", 16));
 
         /** @var string $c */
@@ -1401,7 +1555,7 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             $block0 = null;
             $subkey = null;
         }
-        $end = ftell($ofp);
+        $end = self::ftell($ofp);
 
         /*
          * Write the Poly1305 authentication tag that provides integrity
@@ -1510,16 +1664,14 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
      * @throws SodiumException
      * @throws TypeError
      */
-    protected static function onetimeauth_verify_core32(ParagonIE_Sodium_Core32_Poly1305_State $state, $ifp, $tag = '', $mlen = 0)
-    {
+    protected static function onetimeauth_verify_core32(
+        ParagonIE_Sodium_Core32_Poly1305_State $state,
+        $ifp,
+        $tag = '',
+        $mlen = 0
+    ) {
         /** @var int $pos */
-        $pos = ftell($ifp);
-
-        /** @var int $iter */
-        $iter = 1;
-
-        /** @var int $incr */
-        $incr = self::BUFFER_SIZE >> 6;
+        $pos = self::ftell($ifp);
 
         while ($mlen > 0) {
             $blockSize = $mlen > self::BUFFER_SIZE
@@ -1531,11 +1683,24 @@ class ParagonIE_Sodium_File extends ParagonIE_Sodium_Core_Util
             }
             $state->update($ciphertext);
             $mlen -= $blockSize;
-            $iter += $incr;
         }
         $res = ParagonIE_Sodium_Core32_Util::verify_16($tag, $state->finish());
 
         fseek($ifp, $pos, SEEK_SET);
         return $res;
+    }
+
+    /**
+     * @param resource $resource
+     * @return int
+     * @throws SodiumException
+     */
+    private static function ftell($resource)
+    {
+        $return = ftell($resource);
+        if (!is_int($return)) {
+            throw new SodiumException('ftell() returned false');
+        }
+        return (int) $return;
     }
 }
