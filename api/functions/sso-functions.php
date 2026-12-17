@@ -219,6 +219,128 @@ trait SSOFunctions
 		];
 	}
 
+	/**
+	 * The Organizr SSO plugin for Jellyfin adds the SSO bridge to Jellyfin web, so Jellyfin can be on
+	 * its own subdomain. https://github.com/joshlove007/jellyfin-plugin-organizr-sso
+	 */
+	public function getJellyfinSSOPluginInfo()
+	{
+		return [
+			'name' => 'Organizr SSO',
+			'guid' => '00f007bb-3e0e-4c7b-a3b1-b7f1dd19e0c0',
+			'repository' => $this->config['jellyfinPluginRepository'] ?? 'https://raw.githubusercontent.com/joshlove007/jellyfin-plugin-organizr-sso/manifest/manifest.json',
+		];
+	}
+
+	private function jellyfinRequest($method, $path, $body = null)
+	{
+		$url = $this->qualifyURL($this->config['jellyfinURL']);
+		$headers = $this->jellyfinApiHeaders();
+		if ($body !== null) {
+			$headers['Content-Type'] = 'application/json';
+		}
+		return Requests::request($url . $path, $headers, $body === null ? null : json_encode($body), $method, $this->requestOptions($url, 30000));
+	}
+
+	public function getJellyfinSSOPluginStatus()
+	{
+		if (empty($this->config['jellyfinURL']) || empty($this->config['jellyfinToken'])) {
+			$this->setAPIResponse('error', 'Set the Jellyfin API URL and API key first', 422);
+			return false;
+		}
+		try {
+			$info = $this->getJellyfinSSOPluginInfo();
+			$response = $this->jellyfinRequest(Requests::GET, '/Plugins');
+			if (!$response->success) {
+				$this->setAPIResponse('error', 'Jellyfin did not accept the API key (' . $response->status_code . ')', 500);
+				return false;
+			}
+			$guid = str_replace('-', '', strtolower($info['guid']));
+			foreach (json_decode($response->body, true) ?: [] as $plugin) {
+				if (str_replace('-', '', strtolower($plugin['Id'] ?? '')) === $guid) {
+					$status = ['installed' => true, 'version' => $plugin['Version'] ?? '', 'status' => $plugin['Status'] ?? ''];
+					$this->setAPIResponse('success', 'Organizr SSO ' . $status['version'] . ' is installed (' . $status['status'] . ')', 200, $status);
+					return $status;
+				}
+			}
+			$this->setAPIResponse('success', 'The Organizr SSO plugin is not installed in Jellyfin', 200, ['installed' => false]);
+			return ['installed' => false];
+		} catch (Requests_Exception $e) {
+			$this->setAPIResponse('error', 'Could not reach Jellyfin: ' . $e->getMessage(), 500);
+			return false;
+		}
+	}
+
+	/**
+	 * Add the plugin repository to Jellyfin, install (or update) the plugin and restart Jellyfin.
+	 */
+	public function installJellyfinSSOPlugin()
+	{
+		if (empty($this->config['jellyfinURL']) || empty($this->config['jellyfinToken'])) {
+			$this->setAPIResponse('error', 'Set the Jellyfin API URL and API key first', 422);
+			return false;
+		}
+		$info = $this->getJellyfinSSOPluginInfo();
+		$this->setLoggerChannel('JellyFin');
+		try {
+			$response = $this->jellyfinRequest(Requests::GET, '/Repositories');
+			if (!$response->success) {
+				$this->setAPIResponse('error', 'Jellyfin did not accept the API key (' . $response->status_code . ')', 500);
+				return false;
+			}
+			$repositories = json_decode($response->body, true) ?: [];
+			$known = false;
+			foreach ($repositories as $repository) {
+				if (strcasecmp($repository['Url'] ?? '', $info['repository']) === 0) {
+					$known = true;
+				}
+			}
+			if (!$known) {
+				$repositories[] = ['Name' => $info['name'], 'Url' => $info['repository'], 'Enabled' => true];
+				$response = $this->jellyfinRequest(Requests::POST, '/Repositories', $repositories);
+				if (!$response->success) {
+					$this->setAPIResponse('error', 'Jellyfin would not add the plugin repository (' . $response->status_code . ')', 500);
+					return false;
+				}
+				$this->logger->info('Added the Organizr SSO plugin repository to Jellyfin');
+			}
+			$query = http_build_query(['assemblyGuid' => $info['guid'], 'repositoryUrl' => $info['repository']]);
+			$response = $this->jellyfinRequest(Requests::POST, '/Packages/Installed/' . rawurlencode($info['name']) . '?' . $query);
+			if (!$response->success) {
+				$this->setAPIResponse('error', 'Jellyfin could not install the plugin (' . $response->status_code . '): ' . substr($response->body, 0, 200), 500);
+				return false;
+			}
+			// The download runs in the background; Jellyfin flags a pending restart when it's done
+			$pending = false;
+			for ($i = 0; $i < 30 && !$pending; $i++) {
+				sleep(1);
+				$response = $this->jellyfinRequest(Requests::GET, '/System/Info');
+				$pending = $response->success && !empty(json_decode($response->body, true)['HasPendingRestart']);
+			}
+			if (!$pending) {
+				$this->setAPIResponse('error', 'Jellyfin is still installing the plugin. Check Dashboard > Plugins and restart Jellyfin when it is done.', 500);
+				return false;
+			}
+			$response = $this->jellyfinRequest(Requests::GET, '/Sessions');
+			$playing = 0;
+			foreach (json_decode($response->body, true) ?: [] as $session) {
+				$playing += !empty($session['NowPlayingItem']) ? 1 : 0;
+			}
+			if ($playing > 0) {
+				$this->logger->info('Installed the Organizr SSO plugin; waiting for a restart', ['playing' => $playing]);
+				$this->setAPIResponse('success', 'Plugin installed. Someone is watching right now, so restart Jellyfin when it suits you to turn it on.', 200);
+				return true;
+			}
+			$this->jellyfinRequest(Requests::POST, '/System/Restart');
+			$this->logger->info('Installed the Organizr SSO plugin and restarted Jellyfin');
+			$this->setAPIResponse('success', 'Plugin installed. Jellyfin is restarting and will be back in a moment.', 200);
+			return true;
+		} catch (Requests_Exception $e) {
+			$this->setAPIResponse('error', 'Could not reach Jellyfin: ' . $e->getMessage(), 500);
+			return false;
+		}
+	}
+
 	public function buildJellyfinSSOCookies($auth, $ssoUrl)
 	{
 		$key = 'user-' . $auth['User']['Id'] . '-' . $auth['ServerId'];
