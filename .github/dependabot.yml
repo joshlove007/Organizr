@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: v2-master
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
