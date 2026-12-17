@@ -76,8 +76,9 @@ jobs:
             echo "Opened automatically by the Sync upstream workflow."
           } > "$RUNNER_TEMP/body.md"
           gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "Sync with $UPSTREAM_REPO ($SHORT)" --body-file "$RUNNER_TEMP/body.md"
-          # Pull requests opened with GITHUB_TOKEN don't trigger other workflows, so start CI here
+          # Pull requests opened with GITHUB_TOKEN don't trigger other workflows, so start the checks here
           gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run owner-approval.yml --ref "$BRANCH"
           # Older sync pull requests are replaced by this one
           gh pr list --state open --json number,headRefName \
             --jq ".[] | select(.headRefName | startswith(\"sync/upstream-\")) | select(.headRefName != \"$BRANCH\") | .number" \
