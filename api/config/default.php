@@ -80,6 +80,7 @@ return [
 	'ssoTautulli' => false,
 	'ssoTautulliAuth' => '4',
 	'ssoJellyfin' => false,
+	'jellyfinOIDCQuickConnect' => true,
 	'ssoOverseerr' => false,
 	'ssoPetio' => false,
 	'ssoKomga' => false,
