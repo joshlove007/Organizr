@@ -137,6 +137,7 @@ if (' . ($ssoFirst ? 'true' : 'false') . ' && window.location.hash.includes("loc
 					' . $Organizr->showoAuthOIDC() . '
 					<!-- END OIDC SSO LOGIN -->
 				</div>
+				' . $Organizr->showLoginLinks() . '
 			</form>
 			<form class="form-horizontal form-material hidden" id="registerForm" onsubmit="return false;">
 				<div class="form-group m-t-40">
