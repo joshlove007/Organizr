@@ -33,9 +33,19 @@
 	word-break: break-word;
 }
 
-/* Show one state at a time: the notice replaces the "Loading..." placeholder */
-.fork-widget-has-error > .homepage-loading-box {
+/* Show one state at a time: the notice replaces the "Loading..." placeholders */
+.fork-widget-has-error > .homepage-loading-box,
+.fork-widget-has-error #embylivetv-scheduled-table tr:has(.fa-spinner),
+.fork-widget-has-error #embylivetv-completed-table tr:has(.fa-spinner) {
 	display: none;
+}
+
+/* Kept in the page (empty) so screen readers register it before the first message */
+.fork-widget-error:empty {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
 }
 
 .fork-widget-error-hint {

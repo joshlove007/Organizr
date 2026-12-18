@@ -3,7 +3,7 @@
  *
  * When a homepage item's data request fails (the app is down, the URL or API key is wrong),
  * Organizr only logs it and the widget sits empty or on "Loading...". This puts a short notice
- * at the top of that widget instead, and removes it once that same request succeeds again.
+ * at the top of that widget instead, and clears it once that same request succeeds again.
  * Admins also see the error and where to fix it; other users only see that the app can't be
  * reached.
  *
@@ -24,13 +24,14 @@
 		ombi: 'Ombi', overseerr: 'Overseerr'
 	};
 
-	function byIdIgnoringCase(id) {
+	function byId(id) {
 		var exact = document.getElementById(id);
 		if (exact) {
 			return exact;
 		}
+		// Organizr mixes cases in ids (homepageOrderqBittorrent, combined-qBittorrent)
 		var wanted = id.toLowerCase();
-		var all = document.querySelectorAll('[id^="homepageOrder"], [id^="combined-"]');
+		var all = document.querySelectorAll('[id]');
 		for (var i = 0; i < all.length; i++) {
 			if (all[i].id.toLowerCase() === wanted) {
 				return all[i];
@@ -41,15 +42,17 @@
 
 	function homepageItem(suffix) {
 		return function () {
-			return byIdIgnoringCase('homepageOrder' + suffix);
+			return byId('homepageOrder' + suffix);
 		};
 	}
 
-	// Load route (path after api/v2/homepage/, no query) => widget container and app name
+	// Load route (path after api/v2/homepage/, no query) => widget container and app name.
+	// "tagged" routes are shared with other features, so only requests made by the widget's own
+	// loader (see tagLoader) count.
 	var ROUTES = [
 		{ path: /^pihole\/stats$/, name: 'Pi-hole', widget: homepageItem('Pihole') },
 		{ path: /^adguard\/stats$/, name: 'AdGuard Home', widget: homepageItem('AdGuard') },
-		{ path: /^healthchecks(\/[^/]+)?$/, name: 'HealthChecks', widget: homepageItem('healthchecks') },
+		{ path: /^healthchecks(\/[^/]+)?$/, name: 'HealthChecks', tagged: true, widget: homepageItem('healthchecks') },
 		{ path: /^unifi\/data$/, name: 'UniFi', widget: homepageItem('unifi') },
 		{ path: /^calendar$/, name: 'the calendar sources', widget: homepageItem('calendar') },
 		{ path: /^tautulli\/data$/, name: 'Tautulli', widget: homepageItem('tautulli') },
@@ -61,14 +64,18 @@
 		{ path: /^netdata\/data$/, name: 'Netdata', widget: homepageItem('Netdata') },
 		{ path: /^octoprint\/data$/, name: 'OctoPrint', widget: homepageItem('Octoprint') },
 		{ path: /^embylivetvtracker\/(stats|activity)$/, name: 'Emby', widget: homepageItem('EmbyLiveTVTracker') },
-		{ path: /^jellystat$/, name: 'JellyStat', widget: homepageItem('JellyStat') },
-		{ path: /^(ombi|overseerr)\/requests$/, widget: function (m) { return byIdIgnoringCase('homepageOrder' + m[1]); } },
-		{ path: /^(plex|emby|jellyfin)\/streams$/, widget: function (m) { return byIdIgnoringCase('homepageOrder' + m[1] + 'nowplaying'); } },
-		{ path: /^(plex|emby|jellyfin)\/recent$/, widget: function (m) { return byIdIgnoringCase('homepageOrder' + m[1] + 'recent'); } },
-		{ path: /^(plex|emby|jellyfin)\/playlists$/, widget: function (m) { return byIdIgnoringCase('homepageOrder' + m[1] + 'playlist'); } },
-		// With "combine downloaders" on, each one is a tab in the shared widget and its own div is empty
-		{ path: new RegExp('^(' + DOWNLOADERS + ')\\/queue$'), widget: function (m) {
-			return byIdIgnoringCase('combined-' + m[1]) || byIdIgnoringCase('homepageOrder' + m[1]);
+		// Only the native JellyStat view makes this request, and it renders its own container
+		{ path: /^jellystat$/, name: 'JellyStat', widget: function () {
+			return byId('renderJellyStatNative') || byId('homepageOrderJellyStat');
+		} },
+		{ path: /^(ombi|overseerr)\/requests$/, widget: function (m) { return byId('homepageOrder' + m[1]); } },
+		{ path: /^(plex|emby|jellyfin)\/streams$/, widget: function (m) { return byId('homepageOrder' + m[1] + 'nowplaying'); } },
+		{ path: /^(plex|emby|jellyfin)\/recent$/, widget: function (m) { return byId('homepageOrder' + m[1] + 'recent'); } },
+		{ path: /^(plex|emby|jellyfin)\/playlists$/, widget: function (m) { return byId('homepageOrder' + m[1] + 'playlist'); } },
+		// With "combine downloaders" on, each one is a tab in the shared widget and its own div is
+		// empty. Standalone Sonarr/Radarr queues live in homepageOrderSonarrQueue/RadarrQueue.
+		{ path: new RegExp('^(' + DOWNLOADERS + ')\\/queue$'), downloader: true, widget: function (m) {
+			return byId('combined-' + m[1]) || byId('homepageOrder' + m[1] + 'Queue') || byId('homepageOrder' + m[1]);
 		} }
 	];
 
@@ -84,12 +91,40 @@
 		for (var i = 0; i < ROUTES.length; i++) {
 			var match = ROUTES[i].path.exec(path);
 			if (match) {
+				if (ROUTES[i].tagged && !settings.forkWidgetLoad) {
+					return null;
+				}
 				var widget = ROUTES[i].widget(match);
-				return widget ? { key: path, widget: widget, name: ROUTES[i].name || NAMES[match[1]] || match[1] } : null;
+				return widget ? {
+					key: path,
+					widget: widget,
+					name: ROUTES[i].name || NAMES[match[1]] || match[1],
+					badge: ROUTES[i].downloader ? byId('count-' + match[1]) : null
+				} : null;
 			}
 		}
 		return null;
 	}
+
+	// Mark requests made while a widget loader runs (jQuery fires ajaxSend synchronously)
+	var loading = 0;
+
+	function tagLoader(name) {
+		var original = window[name];
+		if (typeof original !== 'function') {
+			return;
+		}
+		window[name] = function () {
+			loading++;
+			try {
+				return original.apply(this, arguments);
+			} finally {
+				loading--;
+			}
+		};
+	}
+
+	tagLoader('homepageHealthChecks');
 
 	function isAdmin() {
 		return !!(window.activeInfo && activeInfo.user && Number(activeInfo.user.groupID) <= 1);
@@ -98,7 +133,16 @@
 	function errorText(xhr) {
 		var message = '';
 		try {
-			message = (xhr.responseJSON || JSON.parse(xhr.responseText)).response.message || '';
+			var response = (xhr.responseJSON || JSON.parse(xhr.responseText)).response;
+			message = response.message || '';
+			// Some items (Plex) put the error text in data instead
+			if (!message && typeof response.data === 'string') {
+				message = response.data;
+			} else if (!message && Array.isArray(response.data)) {
+				message = response.data.filter(function (item) {
+					return typeof item === 'string';
+				}).join('; ');
+			}
 		} catch (e) {}
 		if (!message && xhr.status) {
 			message = 'HTTP ' + xhr.status + (xhr.statusText ? ' ' + xhr.statusText : '');
@@ -111,15 +155,27 @@
 		return widget._forkWidgetFailures || (widget._forkWidgetFailures = {});
 	}
 
+	// The live region exists (empty) before a request finishes, so screen readers pick up the
+	// first message too
+	function liveRegion(widget) {
+		var notice = widget.querySelector(':scope > .fork-widget-error');
+		if (!notice) {
+			notice = document.createElement('div');
+			notice.className = 'fork-widget-error';
+			notice.setAttribute('role', 'status');
+			widget.insertBefore(notice, widget.firstChild);
+		}
+		return notice;
+	}
+
 	function update(widget, name) {
 		var failed = failures(widget);
 		var keys = Object.keys(failed);
-		var notice = widget.querySelector(':scope > .fork-widget-error');
+		var notice = liveRegion(widget);
 		if (!keys.length) {
-			if (notice) {
-				notice.remove();
-			}
 			widget.classList.remove('fork-widget-has-error');
+			notice.textContent = '';
+			delete notice.dataset.signature;
 			return;
 		}
 		var title = "Can't reach " + name + ' right now.';
@@ -130,12 +186,6 @@
 		}) : [];
 		var signature = title + '\n' + details.join('\n');
 		widget.classList.add('fork-widget-has-error');
-		if (!notice) {
-			notice = document.createElement('div');
-			notice.className = 'fork-widget-error';
-			notice.setAttribute('role', 'status');
-			widget.insertBefore(notice, widget.firstChild);
-		}
 		// Rewriting an unchanged live region makes screen readers announce it again on every poll
 		if (notice.dataset.signature === signature) {
 			return;
@@ -153,6 +203,24 @@
 		}
 	}
 
+	// A combined downloader's tab badge spins until its first load; show that it failed instead.
+	// The normal render puts the count back once the request works.
+	function markBadge(badge) {
+		if (badge && badge.querySelector('.fa-spinner')) {
+			badge.innerHTML = '<i class="mdi mdi-alert-circle-outline" title="Unavailable" aria-label="Unavailable"></i>';
+		}
+	}
+
+	$(document).ajaxSend(function (event, xhr, settings) {
+		if (loading) {
+			settings.forkWidgetLoad = true;
+		}
+		var route = findRoute(settings);
+		if (route) {
+			liveRegion(route.widget);
+		}
+	});
+
 	$(document).ajaxError(function (event, xhr, settings) {
 		// Organizr aborts a call when it starts the same one again; that isn't a failure
 		if (xhr.statusText === 'abort') {
@@ -162,6 +230,7 @@
 		if (route) {
 			failures(route.widget)[route.key] = errorText(xhr);
 			update(route.widget, route.name);
+			markBadge(route.badge);
 		}
 	});
 
