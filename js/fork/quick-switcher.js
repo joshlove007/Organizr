@@ -31,8 +31,9 @@
 		['Plugins', 'Plugin Settings', '#settings-main-plugins', '#settings-plugins-settings', 'configure'],
 		['Plugins', 'Marketplace', '#settings-main-plugins', '#settings-plugins-marketplace', 'download install'],
 		['System Settings', 'About', '#settings-main-system-settings', '#settings-settings-about', 'version news info'],
-		['System Settings', 'Main', '#settings-main-system-settings', '#settings-settings-main', 'authentication login ldap active directory ad backend api key security'],
-		['System Settings', 'SSO', '#settings-main-system-settings', '#settings-settings-sso', 'single sign-on oidc entra azure microsoft authentik jellyfin plex overseerr seerr'],
+		['System Settings', 'Main', '#settings-main-system-settings', '#settings-settings-main', 'api key security general'],
+		['System Settings', 'Sign-in', '#settings-main-system-settings', '#settings-settings-signin', 'login authentication password ldap active directory ad backend single sign-on sso oidc entra azure microsoft synology authentik keycloak pocketid zitadel remember me registration auth proxy profile pictures avatar'],
+		['System Settings', 'App SSO', '#settings-main-system-settings', '#settings-settings-sso', 'single sign-on apps jellyfin plex emby overseerr seerr ombi tautulli'],
 		['System Settings', 'Logs', '#settings-main-system-settings', '#settings-settings-logs', 'error debug'],
 		['System Settings', 'Updates', '#settings-main-system-settings', '#settings-settings-updates', 'upgrade version branch'],
 		['System Settings', 'Backup', '#settings-main-system-settings', '#settings-settings-backup', 'restore export']
