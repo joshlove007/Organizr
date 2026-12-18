@@ -171,12 +171,37 @@
 	border-top: 1px solid var(--m-border, rgba(255, 255, 255, 0.08));
 }
 
+/* Keyboard hints mean nothing on a touch screen */
+@media (hover: none) and (pointer: coarse) {
+	.qs-footer,
+	.qs-search kbd {
+		display: none;
+	}
+}
+
 @media (max-width: 600px) {
 	.qs-root {
 		padding-top: 8px;
 	}
 
 	.qs-footer {
+		display: none;
+	}
+
+	/* Stack the subtitle under the title so long names aren't cut short; the icon already says
+	   whether a result is a tab or a setting */
+	.qs-text {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 1px;
+	}
+
+	.qs-subtitle {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.qs-kind {
 		display: none;
 	}
 }
