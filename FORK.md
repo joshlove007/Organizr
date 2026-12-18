@@ -23,3 +23,4 @@ This is [joshlove007/Organizr](https://github.com/joshlove007/Organizr), a fork 
 | Update source pointed at this fork; Docker image `joshlove007/organizr` | `api/functions/update-functions.php`, `docker/`, `scripts/` | |
 | Repo tooling: CI, owner-approval check, upstream sync, Dependabot, security policy | `.github/`, `SECURITY.md` | |
 | Popups stay open when a text selection drag ends outside them | `js/fork/modal-drag-guard.js` | |
+| Quick switcher: Ctrl+K / Cmd+K or the top-bar search button jumps to any tab or settings page | `js/fork/quick-switcher.js`, `css/fork/quick-switcher.css` | Keys typed inside an app's iframe stay in that app, so use the button there |
