@@ -18,7 +18,12 @@
 			text: function (row) {
 				var category = row.querySelector('select.tabCategorySelect');
 				var categoryName = category && category.selectedOptions && category.selectedOptions[0] ? category.selectedOptions[0].text : '';
-				return [row.getAttribute('data-name'), row.getAttribute('data-url'), categoryName].join(' ');
+				// Upstream writes missing values as the text "null"
+				var fields = ['data-name', 'data-url', 'data-local-url', 'data-ping-url'].map(function (name) {
+					var value = row.getAttribute(name);
+					return value === 'null' || value === 'undefined' ? '' : value;
+				});
+				return fields.concat(categoryName).join(' ');
 			},
 			hide: function (row) {
 				return row;
