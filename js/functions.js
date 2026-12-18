@@ -17063,7 +17063,7 @@ function checkOIDCSecretExpiry() {
         : window.lang.translate("The client secret expires on") + " " + info.expires + " (" + info.days + " " + window.lang.translate("days") + ")";
     messageSingle(
       info.name + " " + window.lang.translate("sign-in"),
-      text + ". " + window.lang.translate("Create a new one and update it under Settings > SSO."),
+      text + ". " + window.lang.translate("Create a new one and update it under Settings > System Settings > Sign-in."),
       activeInfo.settings.notifications.position,
       "#FFF",
       info.days < 0 ? "error" : "warning",
