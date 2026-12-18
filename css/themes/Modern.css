@@ -259,9 +259,10 @@ hr {
 }
 
 /* Links are 240px wide in an expanded 240px sidebar, so only the right side gets a gap;
-   the collapsed (60px) sidebar is unaffected. */
-#side-menu > li > a,
-#side-menu ul > li > a {
+   the collapsed (60px) sidebar is unaffected. The Horizontal style lays links out in a row
+   with auto widths, so it keeps its own sizing. */
+html:not([data-org-style="horizontal"]) #side-menu > li > a,
+html:not([data-org-style="horizontal"]) #side-menu ul > li > a {
 	width: 232px;
 	margin: 2px 8px 2px 0;
 	border-radius: 0 10px 10px 0;
@@ -1116,10 +1117,16 @@ html[data-org-style="light"] .panel-heading .text-white {
 	letter-spacing: 0.01em;
 }
 
-.label-info,
 .label-primary {
 	background: var(--m-accent-soft) !important;
 	color: var(--m-accent) !important;
+}
+
+/* Appearance's Accent Color replaces .label-info's background-color, so pair it with white text
+   (as upstream does) rather than accent-coloured text that could match the saved background */
+.label-info {
+	background-color: var(--m-accent-solid) !important;
+	color: #ffffff !important;
 }
 
 .progress {
@@ -1132,10 +1139,11 @@ html[data-org-style="light"] .panel-heading .text-white {
 	background: var(--m-gradient) !important;
 }
 
-/* Customize > Appearance sets .progress-bar-info's background-color; a gradient image would hide it */
+/* Customize > Appearance sets .progress-bar-info's background-color; a gradient image would hide it.
+   Download queues print white percentages on this fill, so use the solid (AA) accent. */
 .progress-bar-info {
 	background-image: none !important;
-	background-color: var(--m-accent) !important;
+	background-color: var(--m-accent-solid) !important;
 }
 
 /* Keep status bars (disk usage, downloads, health) distinguishable */
@@ -1187,11 +1195,12 @@ html[data-org-style="light"] .panel-heading .text-white {
 	box-shadow: inset 0 0 0 1px var(--m-border-strong) !important;
 }
 
-/* Gentle entrance instead of Organizr's bouncy animations */
+/* Gentle entrance instead of Organizr's bouncy animations. "backwards" (not "both") so the card
+   doesn't keep a transform afterwards; that would trap dropdowns under the next card. */
 @media (prefers-reduced-motion: no-preference) {
 	.white-box,
 	.panel {
-		animation: m-rise 0.25s var(--m-ease) both;
+		animation: m-rise 0.25s var(--m-ease) backwards;
 	}
 }
 
@@ -1205,6 +1214,7 @@ html[data-org-style="light"] .panel-heading .text-white {
 	*::before,
 	*::after {
 		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 	}
 }
