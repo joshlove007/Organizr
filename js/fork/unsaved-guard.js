@@ -4,7 +4,7 @@
  * '.addFormTick :input' handler) and hides it again after saving (submitSettingsForm). Three things
  * used to discard those edits without a word:
  *   - closing the full-screen homepage item editor (button or Esc),
- *   - clicking a settings page link, which reloads that page through loadSettingsPage2,
+ *   - opening a settings page again, which reloads it through loadSettingsPage2,
  *   - reloading or leaving Organizr.
  */
 (function () {
@@ -29,15 +29,18 @@
 			return;
 		}
 		document.querySelectorAll('form.addFormTick[data-fork-edited]').forEach(function (form) {
-			var save = form.id ? document.getElementById(form.id + '-save') : null;
+			var id = form.getAttribute('id');
+			var save = id ? document.getElementById(id + '-save') : null;
 			if (!save || save.classList.contains('hidden')) {
 				form.removeAttribute('data-fork-edited');
 			}
 		});
 	});
 
+	// getAttribute('id'), not .id: a form with an input named "id" returns that input from .id
 	function isDirty(form) {
-		var save = form && form.id ? document.getElementById(form.id + '-save') : null;
+		var id = form && form.getAttribute('id');
+		var save = id ? document.getElementById(id + '-save') : null;
 		return !!save && !save.classList.contains('hidden') && form.hasAttribute('data-fork-edited');
 	}
 
@@ -87,16 +90,29 @@
 		return content ? content.querySelector('#editHomepageItem form.homepageForm') : null;
 	}
 
-	function settingsPageLink(target) {
-		var link = target.closest ? target.closest('a[href^="#"]') : null;
-		var item = link && link.parentElement;
-		if (!item || !/loadSettingsPage2\(/.test(item.getAttribute('onclick') || '')) {
-			return null;
-		}
-		return link;
+	// Every way of opening a settings page (a click, jQuery's .trigger('click'), the phone dropdown)
+	// ends in upstream's global loadSettingsPage2(api, '#pane', name), which replaces the pane. Wrap it
+	// so an edited pane is only replaced once the user agrees. Bootstrap still switches to the pane, so
+	// "Keep editing" leaves the user on that page with the edits in place.
+	if (typeof window.loadSettingsPage2 === 'function') {
+		var loadSettingsPage2 = window.loadSettingsPage2;
+		window.loadSettingsPage2 = function (api, element) {
+			var self = this;
+			var args = arguments;
+			var load = function () {
+				return loadSettingsPage2.apply(self, args);
+			};
+			var panes = typeof element === 'string' ? document.querySelectorAll(element) : [];
+			if (bypass || !Array.prototype.some.call(panes, hasDirtyForm)) {
+				return load();
+			}
+			confirmDiscard(function () {
+				replay(load);
+			});
+		};
 	}
 
-	// Capture on window runs before upstream's jQuery handlers (delegated from document) and inline onclicks
+	// Capture on window runs before upstream's jQuery handlers (delegated from document)
 	window.addEventListener('click', function (e) {
 		if (bypass) {
 			return;
@@ -110,29 +126,21 @@
 					close.click();
 				});
 			});
-			return;
-		}
-		var link = settingsPageLink(e.target);
-		if (!link) {
-			return;
-		}
-		var scope = link.closest('[id^="internal-"]') || document;
-		var pane = scope.querySelector(link.getAttribute('href'));
-		if (hasDirtyForm(pane)) {
-			e.preventDefault();
-			e.stopPropagation();
-			confirmDiscard(function () {
-				replay(function () {
-					link.click();
-				});
-			});
 		}
 	}, true);
 
-	// Custombox closes the editor on Esc; ask first if it has unsaved edits (a dialog that is already
-	// open handles its own Esc)
+	// Custombox closes the editor on Esc (keydown, capture on document); ask first if it has unsaved
+	// edits. While our own question is showing, keep Esc away from Custombox too: SweetAlert cancels
+	// on keyup, so without this the editor would close underneath "Keep editing".
 	window.addEventListener('keydown', function (e) {
-		if (bypass || e.key !== 'Escape' || document.querySelector('.swal-overlay--show-modal')) {
+		if (bypass || e.key !== 'Escape') {
+			return;
+		}
+		if (asking) {
+			e.stopPropagation();
+			return;
+		}
+		if (document.querySelector('.swal-overlay--show-modal')) {
 			return;
 		}
 		var form = openEditorForm();
