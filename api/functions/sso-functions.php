@@ -432,7 +432,7 @@ trait SSOFunctions
 	{
 		$this->setLoggerChannel('JellyFin');
 		if (empty($this->config['jellyfinURL']) || empty($this->config['jellyfinToken'])) {
-			$this->logger->warning('SSO for OIDC logins needs the Jellyfin API URL and API key (Settings > SSO > Jellyfin)');
+			$this->logger->warning('SSO for OIDC logins needs the Jellyfin API URL and API key (Settings > App SSO > Jellyfin)');
 			return null;
 		}
 		try {

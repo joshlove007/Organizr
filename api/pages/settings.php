@@ -201,6 +201,10 @@ function get_page_settings($Organizr)
 								<h2 lang="en">Main Settings</h2>
 								<div class="clearfix"></div>
 							</div>
+							<div role="tabpanel" class="tab-pane fade" id="settings-settings-signin">
+								<h2 lang="en">Loading...</h2>
+								<div class="clearfix"></div>
+							</div>
 							<div role="tabpanel" class="tab-pane fade" id="settings-settings-sso">
 								<h2 lang="en">Loading...</h2>
 								<div class="clearfix"></div>
