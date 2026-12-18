@@ -1706,11 +1706,14 @@ class Organizr
 	 */
 	public function fillMissingUserEmail($user, $email)
 	{
-		$current = (string)($user['email'] ?? '');
+		// Hand back exactly what is stored (it can be NULL) when nothing changes, so callers never
+		// look the user up by an empty email instead.
+		$stored = $user['email'] ?? null;
+		$current = (string)($stored ?? '');
 		$email = trim((string)$email);
 		$isPlaceholder = $current === '' || str_ends_with(strtolower($current), '@placeholder.eml');
 		if (!$isPlaceholder || $email === '' || !$this->validateEmail($email) || empty($user['id'])) {
-			return $current;
+			return $stored;
 		}
 		$email = $this->sanitizeEmail($email);
 		// One statement, so two sign-ins at the same moment can't both claim the address. It must not
@@ -1730,14 +1733,14 @@ class Organizr
 			$updated = $this->db->getAffectedRows() > 0;
 		} catch (Exception $e) {
 			$this->setLoggerChannel('User')->error('Failed to save email: ' . $e->getMessage());
-			return $current;
+			return $stored;
 		}
 		if ($updated) {
 			$this->setLoggerChannel('User', $user['username'] ?? '')->info('Saved email from the sign-in source: ' . $email);
 			return $email;
 		}
 		$this->setLoggerChannel('User', $user['username'] ?? '')->warning('Kept the placeholder email because another account already uses ' . $email);
-		return $current;
+		return $stored;
 	}
 
 	protected function invalidToken($token)
