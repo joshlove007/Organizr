@@ -67,6 +67,24 @@
 		return !!form && editCount(form) > savedCount(form);
 	}
 
+	function resetCounts(form) {
+		if (form) {
+			form.removeAttribute('data-fork-edits');
+			form.removeAttribute('data-fork-saved');
+		}
+	}
+
+	// Plugin settings popups keep their <form> but reload its fields from the server every time they
+	// open (custom.js '[id$=-settings-button]' handler), which throws away any old edits
+	$(document).on('click', '[id$=-settings-button]', function () {
+		var prefix = this.getAttribute('data-config-prefix');
+		if (this.getAttribute('data-bind') !== 'true' || this.getAttribute('data-api') === 'false' || !prefix || prefix === 'false') {
+			return;
+		}
+		var items = document.getElementById(prefix + '-settings-items');
+		resetCounts(items ? items.closest('form') : null);
+	});
+
 	function hasDirtyForm(root) {
 		return !!root && Array.prototype.some.call(root.querySelectorAll('form.addFormTick'), isDirty);
 	}
