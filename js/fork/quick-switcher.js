@@ -365,7 +365,25 @@
 		}, token, function (link) {
 			link.click();
 			if (done) {
-				done();
+				// A dialog (e.g. "Discard unsaved changes?") may hold the page load; carry on once it has
+				// closed and handed focus back, so the field we focus next keeps it
+				var sawDialog = false;
+				var closedAt = 0;
+				// SweetAlert marks itself shown a moment after it is called, so look a little later
+				setTimeout(function () {
+					whenReady(function () {
+						if (document.querySelector('.swal-overlay--show-modal')) {
+							sawDialog = true;
+							closedAt = 0;
+							return null;
+						}
+						if (!sawDialog) {
+							return true;
+						}
+						closedAt = closedAt || Date.now();
+						return Date.now() - closedAt >= 400 ? true : null;
+					}, token, done);
+				}, 150);
 			}
 		});
 	}
@@ -472,31 +490,6 @@
 		});
 	}
 
-	// A settings form page that is already built keeps any unsaved edits, so show it again instead of
-	// clicking its link (which reloads the page through loadSettingsPage2 and replaces the form).
-	// Only the form pages in FIELD_SOURCES: other pages (e.g. Plugins › Active) rely on the reload.
-	function showMounted(scope, sub) {
-		var isFormPage = FIELD_SOURCES.some(function (source) {
-			return source.sub === sub;
-		});
-		var container = document.querySelector(scope);
-		var pageEl = container && container.querySelector(sub);
-		var link = container && container.querySelector('a[href="' + sub + '"]');
-		if (!isFormPage || !pageEl || !link || !pageEl.querySelector('.vtabs') || !window.jQuery || !$.fn.tab) {
-			return false;
-		}
-		$(link).tab('show');
-		var menu = /changeSettingsMenu\('([^']+)'\)/.exec((link.parentElement && link.parentElement.getAttribute('onclick')) || '');
-		if (menu && typeof changeSettingsMenu === 'function') {
-			changeSettingsMenu(menu[1]);
-		}
-		// Keep the phone dropdown in step with the tabs
-		container.querySelectorAll('.settings-dropdown-box option[value="#' + link.id + '"]').forEach(function (option) {
-			option.parentElement.value = option.value;
-		});
-		return true;
-	}
-
 	function open(item, newWindow) {
 		if (!item) {
 			return;
@@ -514,16 +507,9 @@
 			revealField(scope, item, token);
 		} : null;
 		clickWhenReady(scope, item.main, token, function () {
-			if (!item.sub) {
-				return;
+			if (item.sub) {
+				clickWhenReady(scope, item.sub, token, reveal);
 			}
-			if (showMounted(scope, item.sub)) {
-				if (reveal) {
-					reveal();
-				}
-				return;
-			}
-			clickWhenReady(scope, item.sub, token, reveal);
 		});
 	}
 
@@ -652,15 +638,18 @@
 		bar.insertBefore(item, bar.firstChild);
 	}
 
-	document.addEventListener('keydown', function (e) {
+	// Capture on window and stop the event: upstream marks a settings field as edited on any keydown
+	// inside it, and Ctrl+K pressed in a field (e.g. the one just revealed) isn't an edit
+	window.addEventListener('keydown', function (e) {
 		if (e.isComposing) {
 			return;
 		}
 		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
 			e.preventDefault();
+			e.stopPropagation();
 			toggle();
 		}
-	});
+	}, true);
 
 	addTopBarButton();
 	// Build the settings index in the background so the first search already finds fields. Organizr
