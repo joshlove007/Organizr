@@ -72,7 +72,7 @@
 		if (!status) {
 			return '';
 		}
-		return status.state === 'up' ? 'Online' + (status.ms && canSeeMs() ? ' · ' + status.ms + ' ms' : '') : status.state === 'down' ? 'Offline' : 'Checking';
+		return status.state === 'up' ? 'Online' + (typeof status.ms === 'number' && canSeeMs() ? ' · ' + status.ms + ' ms' : '') : status.state === 'down' ? 'Offline' : 'Checking';
 	}
 
 	function tileHtml(tab) {
@@ -159,7 +159,8 @@
 		}
 		var host = decodeURIComponent(match[1]);
 		var ms = xhr.responseJSON && xhr.responseJSON.response ? xhr.responseJSON.response.data : null;
-		pings[host] = ms === null || ms === undefined || ms === false ? { state: 'down' } : { state: 'up', ms: Math.round(Number(ms)) || null };
+		var msNumber = Number(ms);
+		pings[host] = ms === null || ms === undefined || ms === false ? { state: 'down' } : { state: 'up', ms: isFinite(msNumber) ? Math.round(msNumber) : null };
 		document.querySelectorAll('.fl-tile').forEach(function (tile) {
 			if (tile.getAttribute('data-ping') !== host) {
 				return;
