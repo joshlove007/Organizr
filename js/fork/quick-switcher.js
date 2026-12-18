@@ -83,6 +83,8 @@
 				key: 'tab:' + tab.id,
 				kind: 'tab',
 				id: tab.id,
+				// Internal tabs (Settings, Homepage...) can't open in a new window
+				internal: ['0', 'internal'].indexOf(String(tab.type)) !== -1,
 				title: tab.name,
 				subtitle: category,
 				icon: iconHtml(tab.image),
@@ -261,7 +263,7 @@
 		remember(item);
 		close();
 		if (item.kind === 'tab') {
-			tabActions(fakeEvent(newWindow), item.id);
+			tabActions(fakeEvent(newWindow && !item.internal), item.id);
 			return;
 		}
 		tabActions(fakeEvent(false), item.tabId);
