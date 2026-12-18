@@ -2881,6 +2881,20 @@ class Organizr
 				$settings[$to] = $moved[$from];
 			}
 		}
+		// Passwords (directory) and Single Sign-On both carry these switches. On one form the
+		// first copy wins when saving, so show them once in their own section instead.
+		$sharedPictureSwitches = ['syncUserAvatars', 'syncUserAvatarsOverwrite'];
+		foreach (['Passwords', 'Single Sign-On'] as $section) {
+			if (isset($settings[$section])) {
+				$settings[$section] = array_values(array_filter($settings[$section], function ($item) use ($sharedPictureSwitches) {
+					return !in_array($item['name'] ?? '', $sharedPictureSwitches, true);
+				}));
+			}
+		}
+		$settings = $this->insertSettingsSectionAfter($settings, 'Single Sign-On', 'Profile Pictures', [
+			$this->settingsOption('switch', 'syncUserAvatars', ['label' => 'Sync Profile Pictures', 'help' => 'Update each user\'s picture when they sign in: from the directory (thumbnailPhoto or jpegPhoto) for password sign-ins, and from the provider (Microsoft Graph for Entra ID, otherwise the picture claim) for Single Sign-On. Pictures set by hand are kept unless Replace All Pictures is on.']),
+			$this->settingsOption('switch', 'syncUserAvatarsOverwrite', ['label' => 'Replace All Pictures', 'help' => 'Let pictures from SSO providers and the directory replace every user picture, including ones set by hand.']),
+		]);
 		$authTypeHelp = 'Organizr DB: only accounts stored in Organizr. Backend Only: check passwords with the backend below. Organizr DB + Backend: try the backend first, then Organizr\'s own accounts.';
 		foreach ($settings['Passwords'] ?? [] as $key => $item) {
 			if (isset($item['attr'])) {
@@ -2894,6 +2908,21 @@ class Organizr
 			}
 		}
 		return array_filter($settings);
+	}
+
+	private function insertSettingsSectionAfter($settings, $after, $name, $items)
+	{
+		$result = [];
+		foreach ($settings as $key => $value) {
+			$result[$key] = $value;
+			if ($key === $after) {
+				$result[$name] = $items;
+			}
+		}
+		if (!isset($result[$name])) {
+			$result[$name] = $items;
+		}
+		return $result;
 	}
 
 	/**
