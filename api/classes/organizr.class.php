@@ -1096,7 +1096,7 @@ class Organizr
 	public function defaultThemeInformation()
 	{
 		return [
-			'files' => ['Blue', 'Organizr'],
+			'files' => ['Blue', 'Organizr', 'Modern'],
 			'information' => [
 				'Blue' => [
 					'name' => 'Blue',
@@ -1106,6 +1106,12 @@ class Organizr
 				],
 				'Organizr' => [
 					'name' => 'Organizr',
+					'repo' => null,
+					'version' => '1.0.0',
+					'path' => 'css/themes'
+				],
+				'Modern' => [
+					'name' => 'Modern',
 					'repo' => null,
 					'version' => '1.0.0',
 					'path' => 'css/themes'

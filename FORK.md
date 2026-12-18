@@ -5,7 +5,7 @@ This is [joshlove007/Organizr](https://github.com/joshlove007/Organizr), a fork 
 ## Rules that keep upstream syncs easy
 
 1. **New UI work goes in new files, not upstream ones.**
-   - Styles: `css/fork/*.css` (always loaded) or `css/themes/*.css` (a selectable theme).
+   - Styles: `css/fork/*.css` (always loaded) or `css/themes/*.css` (a selectable theme; Organizr only offers themes listed in `defaultThemeInformation()` in `api/classes/organizr.class.php`, so a new theme also needs an entry there).
    - Scripts: `js/fork/*.js`.
    - `index.php` loads every file in `css/fork/` and `js/fork/` automatically (two one-line hooks marked by the `forkFile` loops), so adding a feature never means editing `index.php` again.
 2. **Edit upstream files only to fix real bugs or wire in a feature,** and keep those edits small and self-contained.
@@ -23,3 +23,5 @@ This is [joshlove007/Organizr](https://github.com/joshlove007/Organizr), a fork 
 | Update source pointed at this fork; Docker image `joshlove007/organizr` | `api/functions/update-functions.php`, `docker/`, `scripts/` | |
 | Repo tooling: CI, owner-approval check, upstream sync, Dependabot, security policy | `.github/`, `SECURITY.md` | |
 | Popups stay open when a text selection drag ends outside them | `js/fork/modal-drag-guard.js` | |
+| **Modern** theme, the fork's default (tokens for dark and light, sidebar, settings tabs, cards, forms, tables, popups, login) | `css/themes/Modern.css`, `defaultThemeInformation()` in `api/classes/organizr.class.php`, `'theme'` in `api/config/default.php` | Existing installs keep their theme until it's changed in Customize |
+| `html[data-org-style]` tells themes whether the Dark or Light style is active | `js/fork/style-detect.js` | |
