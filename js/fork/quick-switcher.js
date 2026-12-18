@@ -317,7 +317,9 @@
 				e.preventDefault();
 				open(results[selected], e.ctrlKey || e.metaKey);
 			} else if (e.key === 'Escape') {
+				// Handled here only, so it doesn't also dismiss something underneath
 				e.preventDefault();
+				e.stopPropagation();
 				close();
 			} else if (e.key === 'Tab') {
 				e.preventDefault();
@@ -344,8 +346,9 @@
 			return;
 		}
 		// An editor popup keeps focus to itself, and Esc would close it (and lose unsaved changes).
-		// Bootstrap modals also pull focus back, which would leave the search box unusable.
-		if (document.querySelector('.mfp-wrap, .custombox-content, .modal.in, .modal.show')) {
+		// Bootstrap modals also pull focus back, which would leave the search box unusable, and
+		// SweetAlert confirms listen for the same keys.
+		if (document.querySelector('.mfp-wrap, .custombox-content, .modal.in, .modal.show, .swal-overlay--show-modal')) {
 			return;
 		}
 		if (!root) {
