@@ -384,6 +384,8 @@ return [
 	'homepageOrderEmbyLiveTVTracker' => '46',
 	'homepageOrderUserWatchStats' => '47',
 	'homepageOrderJellyStat' => '48',
+	// Fork: the Launcher shows first by default
+	'homepageOrderLauncher' => '0',
 	'homepageEmbyLiveTVTrackerEnabled' => false,
 	'homepageEmbyLiveTVTrackerAuth' => '1',
 	'homepageEmbyLiveTVTrackerRefresh' => '5',
@@ -771,6 +773,11 @@ return [
 	'homepageUptimeKumaCompact' => true,
 	'homepageUptimeKumaShowLatency' => true,
 	'homepagePromPageEnabled' => false,
+	// Fork: Launcher homepage item (api/homepage/fork-launcher.php)
+	'homepageLauncherEnabled' => true,
+	'homepageLauncherAuth' => '999',
+	'homepageLauncherGreeting' => true,
+	'homepageLauncherGroups' => true,
 	'promPageURL' => '',
 	'homepagePromPageRefresh' => '60000',
 	'homepagePromPageHeader' => 'Status Page',
