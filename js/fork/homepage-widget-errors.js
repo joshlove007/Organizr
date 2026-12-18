@@ -182,14 +182,21 @@
 	}
 
 	// The live region exists (empty) before a request finishes, so screen readers pick up the
-	// first message too
+	// first message too. It sits just outside the widget, because several renderers replace the
+	// widget's whole content; inside combined-downloader tab panes (which only refill a table) it
+	// stays inside so it shows with its own tab.
 	function liveRegion(widget) {
-		var notice = widget.querySelector(':scope > .fork-widget-error');
-		if (!notice) {
+		var notice = widget._forkNotice;
+		if (!notice || !notice.isConnected) {
 			notice = document.createElement('div');
 			notice.className = 'fork-widget-error';
 			notice.setAttribute('role', 'status');
-			widget.insertBefore(notice, widget.firstChild);
+			if (widget.classList.contains('tab-pane') || !widget.parentNode) {
+				widget.insertBefore(notice, widget.firstChild);
+			} else {
+				widget.parentNode.insertBefore(notice, widget);
+			}
+			widget._forkNotice = notice;
 		}
 		return notice;
 	}

@@ -26,9 +26,13 @@ $app->add(function ($request, $handler) {
 	}
 	$failed = $response->getStatusCode() >= 400;
 	if (!$failed) {
-		// Cheap text check first so successful payloads aren't decoded on every poll
+		// Cheap text check first so successful payloads aren't decoded on every poll, then make
+		// sure it's the top-level result (widget data can contain its own "result" keys)
 		$text = (string)$response->getBody();
-		$failed = preg_match('/"result"\s*:\s*"error"/', $text) === 1;
+		if (preg_match('/"result"\s*:\s*"error"/', $text) === 1) {
+			$decoded = json_decode($text, true);
+			$failed = is_array($decoded) && (($decoded['response']['result'] ?? null) === 'error');
+		}
 	}
 	if (!$failed) {
 		return $response;
