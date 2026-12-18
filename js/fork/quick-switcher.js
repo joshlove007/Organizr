@@ -52,7 +52,7 @@
 		{ api: 'api/v2/settings/sso', page: 'System Settings › App SSO', main: '#settings-main-system-settings', sub: '#settings-settings-sso' },
 		{ api: 'api/v2/settings/appearance', page: 'Customize › Appearance', main: '#settings-main-customize', sub: '#settings-customize-appearance' }
 	];
-	var fieldItems = null;
+	var fieldsBySource = {};
 	var fieldsLoading = false;
 
 	function escapeHtml(text) {
@@ -122,9 +122,9 @@
 					search: ('settings ' + page[0] + ' ' + page[1] + ' ' + page[4]).toLowerCase()
 				});
 			});
-			if (fieldItems) {
-					built = built.concat(fieldItems);
-			}
+			FIELD_SOURCES.forEach(function (source) {
+				built = built.concat(fieldsBySource[source.api] || []);
+			});
 		}
 		return built;
 	}
@@ -133,6 +133,11 @@
 		var div = document.createElement('div');
 		div.innerHTML = html || '';
 		return (div.textContent || '').replace(/\s+/g, ' ').trim();
+	}
+
+	// Most 'html' entries are display-only, but code editors are html entries that carry a real field
+	function editsSetting(entry) {
+		return !!entry.name && String(entry.html || '').indexOf('name="' + entry.name + '"') !== -1;
 	}
 
 	function fieldsFrom(source, data, tabId) {
@@ -144,7 +149,7 @@
 						walk(section, entry);
 						return;
 					}
-					if (!entry || typeof entry !== 'object' || entry.type === 'html' || entry.type === 'blank') {
+					if (!entry || typeof entry !== 'object' || entry.type === 'blank' || (entry.type === 'html' && !editsSetting(entry))) {
 						return;
 					}
 					var label = plainText(entry.label);
@@ -175,25 +180,33 @@
 		return found;
 	}
 
-	// Fetched once, the first time an admin opens the switcher
+	// Fetched the first time an admin opens the switcher (or on preload). A page that fails to load
+	// is left out of fieldsBySource, so the next open tries it again.
 	function loadFields() {
 		var settings = settingsTab();
-		if (fieldItems || fieldsLoading || !settings || !(activeInfo.user && Number(activeInfo.user.groupID) <= 1)) {
+		if (fieldsLoading || !settings || !(activeInfo.user && Number(activeInfo.user.groupID) <= 1)) {
+			return;
+		}
+		var missing = FIELD_SOURCES.filter(function (source) {
+			return !fieldsBySource[source.api];
+		});
+		if (!missing.length) {
 			return;
 		}
 		fieldsLoading = true;
-		var collected = [];
-		var pending = FIELD_SOURCES.length;
-		FIELD_SOURCES.forEach(function (source) {
+		var pending = missing.length;
+		missing.forEach(function (source) {
 			$.ajax({ url: source.api, method: 'GET', headers: { Token: activeInfo.token, formKey: local('g', 'formKey') } })
 					.done(function (data) {
-						collected = collected.concat(fieldsFrom(source, data && data.response && data.response.data, settings.id));
+						var sections = data && data.response && data.response.data;
+						if (sections && typeof sections === 'object') {
+							fieldsBySource[source.api] = fieldsFrom(source, sections, settings.id);
+						}
 					})
 					.always(function () {
 						if (--pending > 0) {
 							return;
 						}
-						fieldItems = collected;
 						fieldsLoading = false;
 						if (root && !root.hidden) {
 							items = buildItems();
@@ -339,7 +352,7 @@
 			var found = find();
 			if (found) {
 				done(found);
-			} else if (tries++ < 80) {
+			} else if (tries++ < 200) {
 				setTimeout(attempt, 100);
 			}
 		})();
@@ -357,6 +370,48 @@
 		});
 	}
 
+	// Organizr translates on-screen captions, so compare against both the English text and its translation
+	function sameText(el, english) {
+		var text = el.textContent.replace(/\s+/g, ' ').trim();
+		var translated = window.lang && typeof window.lang.translate === 'function' ? window.lang.translate(english) : english;
+		return text === english || text === translated;
+	}
+
+	function isShown(el) {
+		return !!el && el.getClientRects().length > 0;
+	}
+
+	var AUTH_BACKENDS = { plex: 'Plex', emby: 'Emby', jellyfin: 'Jellyfin', ftp: 'FTP', ldap: 'LDAP' };
+
+	// Sign-in fields that changeAuth() hides for the current Authentication Type / Backend. Says which
+	// option shows them and returns that option so it can be highlighted; nothing is changed for the user.
+	function explainHidden(pageEl, group) {
+		var owner = group.querySelector('[class*="Auth"]');
+		var classes = owner ? ' ' + owner.className + ' ' : '';
+		var backend = /\s(plex|emby|jellyfin|ftp|ldap)Auth\s/.exec(classes);
+		var authType = pageEl.querySelector('#authSelect');
+		var text = 'This setting is hidden by another option on this page.';
+		var target = null;
+		if (classes.indexOf(' switchAuth ') !== -1 && authType && authType.value === 'internal') {
+			text = 'This setting is only used with a sign-in backend. Set Authentication Type to "Organizr DB + Backend" or "Backend Only" to see it.';
+			target = authType;
+		} else if (backend) {
+			text = 'This setting is for the ' + AUTH_BACKENDS[backend[1]] + ' sign-in backend. Choose ' + AUTH_BACKENDS[backend[1]] + ' under Authentication Backend to see it.';
+			target = pageEl.querySelector('#authBackendSelect');
+		}
+		if (typeof messageSingle === 'function') {
+			messageSingle('Setting not shown', text, activeInfo.settings.notifications.position, '#FFF', 'info', '10000');
+		}
+		return target;
+	}
+
+	function flash(group) {
+		group.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		group.classList.remove('qs-flash');
+		void group.offsetWidth;
+		group.classList.add('qs-flash');
+	}
+
 	// Open the field's side-nav section on its page, then bring the field into view and flash it
 	function revealField(scope, item, token) {
 		var pageId = item.sub.slice(1);
@@ -364,7 +419,8 @@
 			var page = document.querySelector(scope + ' #' + pageId);
 			var links = page ? page.querySelectorAll('.tabs-vertical a') : [];
 			for (var i = 0; i < links.length; i++) {
-				if (links[i].textContent.replace(/\s+/g, ' ').trim() === item.section) {
+				// aria-controls holds the untranslated section name (see buildFormGroup)
+				if (links[i].getAttribute('aria-controls') === item.section) {
 					return links[i];
 				}
 			}
@@ -376,7 +432,8 @@
 			// Organizr's pane ids can start with a digit, so escape them for querySelector
 			var pane = pageEl && paneId ? pageEl.querySelector('#' + CSS.escape(paneId)) : null;
 			whenReady(function () {
-				if (!pane) {
+				// Bootstrap swaps panes after the old one fades out; wait until this one is on screen
+				if (!pane || !pane.classList.contains('active') || !isShown(pane)) {
 					return null;
 				}
 				if (item.fieldName) {
@@ -387,18 +444,24 @@
 				}
 				var labels = pane.querySelectorAll('label, .control-label');
 				for (var i = 0; i < labels.length; i++) {
-					if (labels[i].textContent.replace(/\s+/g, ' ').trim() === item.fieldLabel) {
+					if (sameText(labels[i], item.fieldLabel)) {
 						return labels[i];
 					}
 				}
 				return null;
 			}, token, function (field) {
 				var group = field.closest('.form-group') || field;
-				group.scrollIntoView({ block: 'center', behavior: 'smooth' });
-				group.classList.remove('qs-flash');
-				void group.offsetWidth;
-				group.classList.add('qs-flash');
-				if (field.matches('input:not([type="hidden"]):not([type="checkbox"]), select, textarea') && field.offsetParent) {
+				if (!isShown(group)) {
+					var target = explainHidden(pageEl, group);
+					var targetGroup = target && (target.closest('.form-group') || target);
+					if (isShown(targetGroup)) {
+						flash(targetGroup);
+						target.focus({ preventScroll: true });
+					}
+					return;
+				}
+				flash(group);
+				if (field.matches('input:not([type="hidden"]):not([type="checkbox"]), select, textarea') && isShown(field)) {
 					field.focus({ preventScroll: true });
 				}
 			});
