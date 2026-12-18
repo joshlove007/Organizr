@@ -58,7 +58,7 @@ trait LauncherHomepageItem
 			return '
 				<div id="' . __FUNCTION__ . '" class="fork-launcher-host" data-greeting="' . ($this->config['homepageLauncherGreeting'] ? '1' : '0') . '" data-groups="' . ($this->config['homepageLauncherGroups'] ? '1' : '0') . '"></div>
 				<script>
-					if (window.forkLauncher) { forkLauncher.render(document.getElementById("' . __FUNCTION__ . '")); }
+					if (window.forkLauncher) { forkLauncher.renderPending(); }
 				</script>
 				';
 		}

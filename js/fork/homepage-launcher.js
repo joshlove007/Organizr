@@ -9,7 +9,8 @@
 (function () {
 	'use strict';
 
-	var INTERNAL_URL = /^api\/v2\/page\//;
+	// Organizr's own Homepage and Settings pages; custom pages (data/pages) are real apps and stay
+	var BUILT_IN_PAGE = /^api\/v2\/page\/(homepage|settings)$/;
 	var pings = {};
 
 	function escapeHtml(text) {
@@ -34,14 +35,34 @@
 	// Tabs this user sees in the sidebar, minus Organizr's own pages (Homepage, Settings)
 	function apps() {
 		return ((window.activeInfo && activeInfo.tabs) || []).filter(function (tab) {
-			return String(tab.enabled) === '1' && !INTERNAL_URL.test(tab.url || '') && document.getElementById('menu-' + tab.id);
+			return String(tab.enabled) === '1' && !BUILT_IN_PAGE.test(tab.url || '') && document.getElementById('menu-' + tab.id);
 		}).sort(function (a, b) {
 			return Number(a.order) - Number(b.order);
 		});
 	}
 
+	function pingSettings() {
+		return (window.activeInfo && activeInfo.settings && activeInfo.settings.ping) || {};
+	}
+
+	function groupId() {
+		return window.activeInfo && activeInfo.user ? Number(activeInfo.user.groupID) : 999;
+	}
+
+	// Organizr only polls for users within Ping's minimum group; others would wait forever
+	function canSeeStatus() {
+		var auth = pingSettings().auth;
+		return auth === undefined || groupId() <= Number(auth);
+	}
+
+	// Same rule as the sidebar's ping times ("Show Ping Time" and its minimum group)
+	function canSeeMs() {
+		var ping = pingSettings();
+		return !!ping.ms && groupId() <= Number(ping.authMs);
+	}
+
 	function statusFor(tab) {
-		if (!tab.ping || !tab.ping_url) {
+		if (!tab.ping || !tab.ping_url || !canSeeStatus()) {
 			return null;
 		}
 		return pings[tab.ping_url] || { state: 'pending' };
@@ -51,7 +72,7 @@
 		if (!status) {
 			return '';
 		}
-		return status.state === 'up' ? 'Online' + (status.ms ? ' · ' + status.ms + ' ms' : '') : status.state === 'down' ? 'Offline' : 'Checking';
+		return status.state === 'up' ? 'Online' + (status.ms && canSeeMs() ? ' · ' + status.ms + ' ms' : '') : status.state === 'down' ? 'Offline' : 'Checking';
 	}
 
 	function tileHtml(tab) {
@@ -74,6 +95,7 @@
 		if (!host || !window.activeInfo) {
 			return;
 		}
+		host.setAttribute('data-rendered', '1');
 		var list = apps();
 		var grouped = host.getAttribute('data-groups') !== '0';
 		var html = '';
@@ -152,8 +174,13 @@
 		});
 	});
 
-	window.forkLauncher = { render: render };
+	// Each homepage copy (main pane, split pane) brings its own host; render the ones not done yet
+	function renderPending() {
+		document.querySelectorAll('.fork-launcher-host:not([data-rendered])').forEach(render);
+	}
+
+	window.forkLauncher = { render: render, renderPending: renderPending };
 
 	// The homepage may already be on the page if this script loaded late
-	document.querySelectorAll('.fork-launcher-host').forEach(render);
+	renderPending();
 })();
