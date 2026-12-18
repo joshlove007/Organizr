@@ -71,7 +71,9 @@
 			after: function (list) {
 				var $list = window.jQuery ? jQuery(list) : null;
 				if ($list && $list.data('isotope')) {
-					$list.isotope({ filter: ':not(.fork-list-hidden)' });
+					// Isotope 1.5 keeps the items it saw first; upstream rebuilds the images in place after
+					// an upload or delete, so reload them before filtering
+					$list.isotope('reloadItems').isotope({ filter: ':not(.fork-list-hidden)' });
 				}
 			},
 			placeholder: 'Filter images by name'
