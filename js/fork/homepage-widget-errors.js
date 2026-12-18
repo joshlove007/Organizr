@@ -36,7 +36,9 @@
 		var wanted = id.toLowerCase();
 		var all = document.querySelectorAll('[id]');
 		for (var i = 0; i < all.length; i++) {
-			if (all[i].id.toLowerCase() === wanted) {
+			// getAttribute, not .id: a form with an input named "id" (homepage item editors) returns
+			// that input from .id
+			if (String(all[i].getAttribute('id')).toLowerCase() === wanted) {
 				return all[i];
 			}
 		}
