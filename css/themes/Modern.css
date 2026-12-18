@@ -1776,3 +1776,88 @@ input:focus-visible + .switchery {
 		transition-duration: 0.01ms !important;
 	}
 }
+
+/* ---------- Phones and small tablets ---------- */
+@media (max-width: 991px) {
+	/* Columns stop floating here, so a settings form-group holds only floated children and its
+	   bottom margin collapsed up through the column, opening a gap above each section's first field */
+	.vtabs .tab-pane .form-group {
+		display: flow-root;
+	}
+}
+
+@media (max-width: 767px) {
+	/* Settings: drop the stacked page, section and column insets so fields get the screen width */
+	#page-wrapper .container-fluid {
+		padding-left: 15px;
+		padding-right: 15px;
+	}
+
+	/* A shorter page header: title and breadcrumb close together, less space before the content */
+	.bg-title {
+		margin: 0 -15px 12px;
+		padding: 10px 5px 8px;
+	}
+
+	.bg-title .page-title {
+		margin: 0 0 4px;
+	}
+
+	.bg-title .breadcrumb {
+		margin-bottom: 0;
+	}
+
+	.sttabs > nav {
+		margin-left: 10px;
+		margin-right: 10px;
+	}
+
+	.sttabs .content-wrap section {
+		padding: 14px 10px;
+	}
+
+	.sttabs .tab-content {
+		margin-top: 14px;
+	}
+
+	.vtabs .tab-content {
+		margin-top: 0;
+		padding: 14px 12px !important;
+	}
+
+	.vtabs .tab-pane .form-group > [class*="col-md-"] {
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	/* A compact "Update Available" bar */
+	.iziToast-wrapper-bottomCenter .iziToast.update-notify {
+		width: calc(100% - 16px);
+		margin: 0 8px 8px;
+	}
+
+	.iziToast.update-notify > .iziToast-body {
+		min-height: 0;
+		padding-top: 8px;
+		padding-bottom: 8px;
+	}
+
+	.iziToast.update-notify .iziToast-texts {
+		margin-top: 0;
+	}
+
+	.iziToast.update-notify .iziToast-message {
+		margin-bottom: 0;
+	}
+
+	.iziToast.update-notify .iziToast-title,
+	.iziToast.update-notify .iziToast-message {
+		font-size: 13px;
+		line-height: 1.35;
+	}
+
+	/* Tab editor: the table already scrolls sideways, so give its selects room to show a value */
+	#tabEditorTable select.form-control {
+		min-width: 120px;
+	}
+}
