@@ -472,13 +472,17 @@
 		});
 	}
 
-	// A settings page that is already built keeps any unsaved edits, so show it again instead of
-	// clicking its link (which reloads the page through loadSettingsPage2 and replaces the form)
+	// A settings form page that is already built keeps any unsaved edits, so show it again instead of
+	// clicking its link (which reloads the page through loadSettingsPage2 and replaces the form).
+	// Only the form pages in FIELD_SOURCES: other pages (e.g. Plugins › Active) rely on the reload.
 	function showMounted(scope, sub) {
+		var isFormPage = FIELD_SOURCES.some(function (source) {
+			return source.sub === sub;
+		});
 		var container = document.querySelector(scope);
 		var pageEl = container && container.querySelector(sub);
 		var link = container && container.querySelector('a[href="' + sub + '"]');
-		if (!pageEl || !link || !pageEl.querySelector('.vtabs') || !window.jQuery || !$.fn.tab) {
+		if (!isFormPage || !pageEl || !link || !pageEl.querySelector('.vtabs') || !window.jQuery || !$.fn.tab) {
 			return false;
 		}
 		$(link).tab('show');
