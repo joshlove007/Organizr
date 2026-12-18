@@ -91,11 +91,37 @@
 			if (entry.old.isConnected) {
 				return true;
 			}
-			// The success handler that rebuilt the fields ran before this one
-			markSaved(entry.form, editCount(entry.form));
+			// The success handler that rebuilt the fields ran before this one. Settle on the next tick,
+			// after the removal observer below has counted the old fields going away.
+			setTimeout(function () {
+				markSaved(entry.form, editCount(entry.form));
+			}, 0);
 			return false;
 		});
 	});
+
+	// Some edits only remove a row (deleting a HealthChecks service, say) and fire no input/change.
+	// Count removals of saved (named) fields inside a form as edits; replacing a whole page or editor
+	// removes the form itself and isn't counted.
+	if (window.MutationObserver) {
+		new MutationObserver(function (mutations) {
+			mutations.forEach(function (mutation) {
+				if (!mutation.removedNodes.length || !mutation.target.closest) {
+					return;
+				}
+				var form = mutation.target.closest('form.addFormTick');
+				if (!form) {
+					return;
+				}
+				var removedField = Array.prototype.some.call(mutation.removedNodes, function (node) {
+					return node.nodeType === 1 && (node.matches('[name]') || !!node.querySelector('[name]'));
+				});
+				if (removedField) {
+					form.setAttribute('data-fork-edits', String(editCount(form) + 1));
+				}
+			});
+		}).observe(document.body, { childList: true, subtree: true });
+	}
 
 	function isDirty(form) {
 		return !!form && editCount(form) > savedCount(form);
@@ -198,6 +224,11 @@
 			return;
 		}
 		if (document.querySelector('.swal-overlay--show-modal')) {
+			// Another dialog over the editor (Weather's coordinate lookup, say) closes on keyup; keep
+			// this keydown away from Custombox so it doesn't close the editor underneath
+			if (openEditorForm()) {
+				e.stopPropagation();
+			}
 			return;
 		}
 		var form = openEditorForm();
