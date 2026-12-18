@@ -37,6 +37,8 @@ $app->add(function ($request, $handler) {
 	if (!$failed) {
 		return $response;
 	}
+	// What a failure says depends on who asked, so no cache may store or share it
+	$response = $response->withHeader('Cache-Control', 'no-store, private')->withHeader('Vary', 'Cookie, Token');
 	try {
 		$isAdmin = (new Organizr())->qualifyRequest(1);
 	} catch (\Throwable $e) {
