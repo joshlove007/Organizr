@@ -5,6 +5,9 @@
  * type a few letters to jump to any tab or settings page. Arrow keys move, Enter
  * opens, Ctrl+Enter opens a tab in a new window, Esc closes. With nothing typed it
  * lists the places you opened most recently.
+ *
+ * Admins can also search individual settings by name or help text ("auto redirect",
+ * "remember me"); picking one opens its page and section and highlights the field.
  */
 (function () {
 	'use strict';
@@ -40,6 +43,17 @@
 	];
 
 	var root, input, list, items = [], results = [], selected = 0, lastFocus = null;
+
+	// Settings pages whose individual fields are searchable (admins only). Each API answers with
+	// { section: [ { label, name, help, ... } ] }, and each section is a side-nav entry on the page.
+	var FIELD_SOURCES = [
+		{ api: 'api/v2/settings/main', page: 'System Settings › Main', main: '#settings-main-system-settings', sub: '#settings-settings-main' },
+		{ api: 'api/v2/settings/signin', page: 'System Settings › Sign-in', main: '#settings-main-system-settings', sub: '#settings-settings-signin' },
+		{ api: 'api/v2/settings/sso', page: 'System Settings › App SSO', main: '#settings-main-system-settings', sub: '#settings-settings-sso' },
+		{ api: 'api/v2/settings/appearance', page: 'Customize › Appearance', main: '#settings-main-customize', sub: '#settings-customize-appearance' }
+	];
+	var fieldsBySource = {};
+	var fieldsLoading = false;
 
 	function escapeHtml(text) {
 		return String(text).replace(/[&<>"']/g, function (c) {
@@ -108,8 +122,100 @@
 					search: ('settings ' + page[0] + ' ' + page[1] + ' ' + page[4]).toLowerCase()
 				});
 			});
+			FIELD_SOURCES.forEach(function (source) {
+				built = built.concat(fieldsBySource[source.api] || []);
+			});
 		}
 		return built;
+	}
+
+	function plainText(html) {
+		var div = document.createElement('div');
+		div.innerHTML = html || '';
+		return (div.textContent || '').replace(/\s+/g, ' ').trim();
+	}
+
+	// Most 'html' entries are display-only, but code editors are html entries that carry a real field
+	function editsSetting(entry) {
+		return !!entry.name && String(entry.html || '').indexOf('name="' + entry.name + '"') !== -1;
+	}
+
+	function fieldsFrom(source, data, tabId) {
+		var found = [];
+		var seen = {};
+		var walk = function (section, entries) {
+			(Array.isArray(entries) ? entries : []).forEach(function (entry) {
+					if (Array.isArray(entry)) {
+						walk(section, entry);
+						return;
+					}
+					if (!entry || typeof entry !== 'object' || entry.type === 'blank' || (entry.type === 'html' && !editsSetting(entry))) {
+						return;
+					}
+					var label = plainText(entry.label);
+					var key = 'field:' + source.sub + ':' + (entry.name || section + ':' + label);
+					if (!label || seen[key]) {
+						return;
+					}
+					seen[key] = true;
+					found.push({
+						key: key,
+						kind: 'field',
+						tabId: tabId,
+						main: source.main,
+						sub: source.sub,
+						section: section,
+						fieldName: entry.name || '',
+						fieldLabel: label,
+						title: label,
+						subtitle: source.page + ' › ' + section,
+						icon: '<i class="ti-pencil-alt"></i>',
+						search: (label + ' ' + section + ' ' + source.page + ' ' + plainText(entry.help)).toLowerCase()
+					});
+			});
+		};
+		Object.keys(data || {}).forEach(function (section) {
+			walk(section, data[section]);
+		});
+		return found;
+	}
+
+	// Fetched the first time an admin opens the switcher (or on preload). A page that fails to load
+	// is left out of fieldsBySource, so the next open tries it again.
+	function loadFields() {
+		var settings = settingsTab();
+		if (fieldsLoading || !settings || !(activeInfo.user && Number(activeInfo.user.groupID) <= 1)) {
+			return;
+		}
+		var missing = FIELD_SOURCES.filter(function (source) {
+			return !fieldsBySource[source.api];
+		});
+		if (!missing.length) {
+			return;
+		}
+		fieldsLoading = true;
+		var pending = missing.length;
+		missing.forEach(function (source) {
+			$.ajax({ url: source.api, method: 'GET', headers: { Token: activeInfo.token, formKey: local('g', 'formKey') } })
+					.done(function (data) {
+						var sections = data && data.response && data.response.data;
+						if (sections && typeof sections === 'object') {
+							fieldsBySource[source.api] = fieldsFrom(source, sections, settings.id);
+						}
+					})
+					.always(function () {
+						if (--pending > 0) {
+							return;
+						}
+						fieldsLoading = false;
+						if (root && !root.hidden) {
+							items = buildItems();
+							if (input.value) {
+								render();
+							}
+						}
+					});
+		});
 	}
 
 	// Higher is better. Every typed word must match; whole-word and start-of-title matches rank first.
@@ -211,7 +317,7 @@
 				'<span class="qs-icon">' + item.icon + '</span>' +
 				'<span class="qs-text"><span class="qs-title">' + escapeHtml(item.title) + '</span>' +
 				(item.subtitle ? '<span class="qs-subtitle">' + escapeHtml(item.subtitle) + '</span>' : '') + '</span>' +
-				'<span class="qs-kind">' + (item.kind === 'tab' ? 'Tab' : 'Settings') + '</span></li>';
+				'<span class="qs-kind">' + (item.kind === 'tab' ? 'Tab' : item.kind === 'field' ? 'Setting' : 'Settings') + '</span></li>';
 		}).join('');
 		input.setAttribute('aria-activedescendant', 'qs-option-' + selected);
 		var current = list.querySelector('.qs-selected');
@@ -237,23 +343,163 @@
 	// A newer pick (or reopening the switcher) cancels any wait still pending from an older one.
 	var navToken = 0;
 
-	function clickWhenReady(scope, selector, token, done) {
+	function whenReady(find, token, done) {
 		var tries = 0;
 		(function attempt() {
 			if (token !== navToken) {
 				return;
 			}
-			var container = document.querySelector(scope);
-			var link = container && container.querySelector('a[href="' + selector + '"]');
-			if (link) {
-				link.click();
-				if (done) {
-					done();
-				}
-			} else if (tries++ < 80) {
+			var found = find();
+			if (found) {
+				done(found);
+			} else if (tries++ < 200) {
 				setTimeout(attempt, 100);
 			}
 		})();
+	}
+
+	// A dialog (e.g. "Discard unsaved changes?") may hold the page load; carry on once it has closed
+	// and handed focus back, so the field we focus next keeps it. There's no time limit while the
+	// dialog is open (the user may take a while to answer); a newer pick still cancels the wait.
+	function afterDialogs(token, done) {
+		var sawDialog = false;
+		var closedAt = 0;
+		// SweetAlert marks itself shown a moment after it is called, so look a little later
+		setTimeout(function check() {
+			if (token !== navToken) {
+				return;
+			}
+			if (document.querySelector('.swal-overlay--show-modal')) {
+				sawDialog = true;
+				closedAt = 0;
+				setTimeout(check, 100);
+				return;
+			}
+			if (!sawDialog) {
+				done();
+				return;
+			}
+			closedAt = closedAt || Date.now();
+			if (Date.now() - closedAt >= 400) {
+				done();
+			} else {
+				setTimeout(check, 100);
+			}
+		}, 150);
+	}
+
+	function clickWhenReady(scope, selector, token, done) {
+		whenReady(function () {
+			var container = document.querySelector(scope);
+			return container && container.querySelector('a[href="' + selector + '"]');
+		}, token, function (link) {
+			link.click();
+			if (done) {
+				afterDialogs(token, done);
+			}
+		});
+	}
+
+	// Organizr translates on-screen captions, so compare against both the English text and its translation
+	function sameText(el, english) {
+		var text = el.textContent.replace(/\s+/g, ' ').trim();
+		var translated = window.lang && typeof window.lang.translate === 'function' ? window.lang.translate(english) : english;
+		return text === english || text === translated;
+	}
+
+	function isShown(el) {
+		return !!el && el.getClientRects().length > 0;
+	}
+
+	var AUTH_BACKENDS = { plex: 'Plex', emby: 'Emby', jellyfin: 'Jellyfin', ftp: 'FTP', ldap: 'LDAP' };
+
+	// Sign-in fields that changeAuth() hides for the current Authentication Type / Backend. Says which
+	// option shows them and returns that option so it can be highlighted; nothing is changed for the user.
+	function explainHidden(pageEl, group) {
+		var owner = group.querySelector('[class*="Auth"]');
+		var classes = owner ? ' ' + owner.className + ' ' : '';
+		var backends = (classes.match(/\s(plex|emby|jellyfin|ftp|ldap)Auth(?=\s)/g) || []).map(function (match) {
+			return AUTH_BACKENDS[match.trim().replace(/Auth$/, '')];
+		});
+		var authType = pageEl.querySelector('#authSelect');
+		var text = 'This setting is hidden by another option on this page.';
+		var target = null;
+		if (classes.indexOf(' switchAuth ') !== -1 && authType && authType.value === 'internal') {
+			text = 'This setting is only used with a sign-in backend. Set Authentication Type to "Organizr DB + Backend" or "Backend Only" to see it.';
+			target = authType;
+		} else if (backends.length) {
+			var names = backends.join(' or ');
+			text = 'This setting is for the ' + names + ' sign-in backend. Choose ' + names + ' under Authentication Backend to see it.';
+			target = pageEl.querySelector('#authBackendSelect');
+		}
+		if (typeof messageSingle === 'function') {
+			messageSingle('Setting not shown', text, activeInfo.settings.notifications.position, '#FFF', 'info', '10000');
+		}
+		return target;
+	}
+
+	function flash(group) {
+		var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		group.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+		group.classList.remove('qs-flash');
+		void group.offsetWidth;
+		group.classList.add('qs-flash');
+	}
+
+	// Open the field's side-nav section on its page, then bring the field into view and flash it
+	function revealField(scope, item, token) {
+		var pageId = item.sub.slice(1);
+		whenReady(function () {
+			var page = document.querySelector(scope + ' #' + pageId);
+			var links = page ? page.querySelectorAll('.tabs-vertical a') : [];
+			for (var i = 0; i < links.length; i++) {
+				// aria-controls holds the untranslated section name (see buildFormGroup)
+				if (links[i].getAttribute('aria-controls') === item.section) {
+					return links[i];
+				}
+			}
+			return null;
+		}, token, function (link) {
+			link.click();
+			var pageEl = document.querySelector(scope + ' #' + pageId);
+			var paneId = (link.getAttribute('href') || '').slice(1);
+			// Organizr's pane ids can start with a digit, so escape them for querySelector
+			var pane = pageEl && paneId ? pageEl.querySelector('#' + CSS.escape(paneId)) : null;
+			whenReady(function () {
+				// Bootstrap swaps panes after the old one fades out; wait until this one is on screen
+				if (!pane || !pane.classList.contains('active') || !isShown(pane)) {
+					return null;
+				}
+				if (item.fieldName) {
+					var named = pane.querySelector('[name="' + item.fieldName.replace(/"/g, '\\"') + '"]');
+					if (named) {
+						return named;
+					}
+				}
+				var labels = pane.querySelectorAll('label, .control-label');
+				for (var i = 0; i < labels.length; i++) {
+					if (sameText(labels[i], item.fieldLabel)) {
+						return labels[i];
+					}
+				}
+				return null;
+			}, token, function (field) {
+				var group = field.closest('.form-group') || field;
+				if (!isShown(group)) {
+					var target = explainHidden(pageEl, group);
+					var targetGroup = target && (target.closest('.form-group') || target);
+					if (isShown(targetGroup)) {
+						flash(targetGroup);
+						target.focus({ preventScroll: true });
+					}
+					return;
+				}
+				flash(group);
+				if (field.matches('input:not([type="hidden"]):not([type="checkbox"]), select, textarea') && isShown(field)) {
+					field.focus({ preventScroll: true });
+				}
+			});
+		});
 	}
 
 	function open(item, newWindow) {
@@ -269,9 +515,12 @@
 		}
 		tabActions(fakeEvent(false), item.tabId);
 		var scope = '#internal-' + item.tabId;
+		var reveal = item.kind === 'field' ? function () {
+			revealField(scope, item, token);
+		} : null;
 		clickWhenReady(scope, item.main, token, function () {
 			if (item.sub) {
-				clickWhenReady(scope, item.sub, token);
+				clickWhenReady(scope, item.sub, token, reveal);
 			}
 		});
 	}
@@ -284,7 +533,7 @@
 			'<div class="qs-backdrop"></div>' +
 			'<div class="qs-panel" role="dialog" aria-modal="true" aria-label="Quick switcher">' +
 			'<div class="qs-search"><i class="ti-search"></i>' +
-			'<input type="text" class="qs-input" placeholder="Jump to a tab or setting..." autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list">' +
+			'<input type="text" class="qs-input" placeholder="Jump to a tab, page or setting..." autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list">' +
 			'<kbd>Esc</kbd></div>' +
 			'<ul class="qs-list" id="qs-list" role="listbox"></ul>' +
 			'<div class="qs-footer"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> new window</span></div>' +
@@ -358,6 +607,7 @@
 			build();
 		}
 		items = buildItems();
+		loadFields();
 		navToken++;
 		lastFocus = document.activeElement;
 		input.value = '';
@@ -400,16 +650,31 @@
 		bar.insertBefore(item, bar.firstChild);
 	}
 
-	document.addEventListener('keydown', function (e) {
+	// Capture on window and stop the event: upstream marks a settings field as edited on any keydown
+	// inside it, and Ctrl+K pressed in a field (e.g. the one just revealed) isn't an edit
+	window.addEventListener('keydown', function (e) {
 		if (e.isComposing) {
 			return;
 		}
 		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
 			e.preventDefault();
+			e.stopPropagation();
 			toggle();
 		}
-	});
+	}, true);
 
 	addTopBarButton();
+	// Build the settings index in the background so the first search already finds fields. Organizr
+	// fills activeInfo after its own API calls, so wait for that first.
+	window.addEventListener('load', function () {
+		var tries = 0;
+		(function preload() {
+			if (window.activeInfo && activeInfo.tabs && activeInfo.user) {
+				loadFields();
+			} else if (tries++ < 30) {
+				setTimeout(preload, 2000);
+			}
+		})();
+	});
 	window.forkQuickSwitcher = { open: show, close: close };
 })();
