@@ -36,6 +36,11 @@
 	--m-warning: #f59e0b;
 	--m-danger: #ef4444;
 	--m-info: #38bdf8;
+	/* Button fills that keep their text readable (WCAG AA) */
+	--m-success-solid: #15803d;
+	--m-warning-solid: #f59e0b;
+	--m-warning-text: #1c1305;
+	--m-danger-solid: #dc2626;
 
 	--m-radius-sm: 8px;
 	--m-radius: 12px;
@@ -622,6 +627,41 @@ label,
 	color: var(--m-text-3) !important;
 }
 
+/* Validation states: the rules above use !important, so restate Bootstrap's feedback colours */
+.has-error .form-control,
+.form-control.error {
+	border-color: var(--m-danger) !important;
+}
+
+.has-error .form-control:focus,
+.form-control.error:focus {
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--m-danger) 25%, transparent) !important;
+}
+
+.has-warning .form-control {
+	border-color: var(--m-warning) !important;
+}
+
+.has-success .form-control {
+	border-color: var(--m-success) !important;
+}
+
+.has-error .help-block,
+.has-error .control-label,
+label.error {
+	color: var(--m-danger) !important;
+}
+
+.has-warning .help-block,
+.has-warning .control-label {
+	color: var(--m-warning) !important;
+}
+
+.has-success .help-block,
+.has-success .control-label {
+	color: var(--m-success) !important;
+}
+
 /* ---------- Buttons ---------- */
 .btn {
 	border-radius: 10px !important;
@@ -675,9 +715,9 @@ label,
 	background: var(--m-hover) !important;
 }
 
-.btn-success { background: var(--m-success) !important; border-color: var(--m-success) !important; }
-.btn-warning { background: var(--m-warning) !important; border-color: var(--m-warning) !important; }
-.btn-danger { background: var(--m-danger) !important; border-color: var(--m-danger) !important; }
+.btn-success { background: var(--m-success-solid) !important; border-color: var(--m-success-solid) !important; color: #ffffff !important; }
+.btn-warning { background: var(--m-warning-solid) !important; border-color: var(--m-warning-solid) !important; color: var(--m-warning-text) !important; }
+.btn-danger { background: var(--m-danger-solid) !important; border-color: var(--m-danger-solid) !important; color: #ffffff !important; }
 
 /* Outline buttons (table actions) become quiet ghost buttons */
 .btn-outline {
@@ -894,8 +934,19 @@ table.dataTable thead th {
 }
 
 .sweet-alert p,
-.swal2-content {
+.swal2-content,
+.swal2-html-container {
 	color: var(--m-text-2) !important;
+}
+
+.swal2-input,
+.swal2-textarea,
+.swal2-select,
+.sweet-alert input {
+	background: var(--m-input) !important;
+	color: var(--m-text) !important;
+	border: 1px solid var(--m-border-strong) !important;
+	border-radius: 10px !important;
 }
 
 /* ---------- Toast notifications ---------- */
@@ -945,6 +996,12 @@ table.dataTable thead th {
 .progress-bar-info {
 	background: var(--m-gradient) !important;
 }
+
+/* Keep status bars (disk usage, downloads, health) distinguishable */
+.progress-bar-success { background: var(--m-success) !important; }
+.progress-bar-warning { background: var(--m-warning) !important; }
+.progress-bar-danger { background: var(--m-danger) !important; }
+.progress-bar-inverse { background: var(--m-text-3) !important; }
 
 .list-group-item {
 	background: transparent;
