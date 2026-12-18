@@ -650,13 +650,13 @@ html:not([data-org-style="horizontal"]) .show-sidebar #side-menu ul > li > a {
    own column, with the selected item as a filled row. The template's table layout, -1px margin and
    2px right border made the selected item collide with the divider. */
 .vtabs {
-	display: flex !important;
+	display: flex;
 	width: 100%;
 	align-items: stretch;
 }
 
 .vtabs .tabs-vertical {
-	display: block !important;
+	display: block;
 	flex: 0 0 210px;
 	width: 210px !important;
 	padding: 14px 10px !important;
@@ -666,7 +666,7 @@ html:not([data-org-style="horizontal"]) .show-sidebar #side-menu ul > li > a {
 }
 
 .vtabs .tab-content {
-	display: block !important;
+	display: block;
 	flex: 1 1 auto;
 	min-width: 0;
 	padding: 22px 26px !important;
@@ -717,7 +717,7 @@ html:not([data-org-style="horizontal"]) .show-sidebar #side-menu ul > li > a {
 	}
 
 	.vtabs .tabs-vertical {
-		display: flex !important;
+		display: flex;
 		flex: none;
 		width: auto !important;
 		gap: 4px;
@@ -757,7 +757,7 @@ textarea.form-control {
 /* Input groups: Organizr puts hidden inputs first, so :first-child can't be trusted. Join edges by
    what actually sits next to the field instead. */
 .input-group {
-	display: flex !important;
+	display: flex;
 	align-items: stretch;
 	width: 100%;
 }
@@ -788,7 +788,7 @@ textarea.form-control {
 }
 
 .input-group-addon {
-	display: flex !important;
+	display: flex;
 	align-items: center;
 	width: auto !important;
 	color: var(--m-text-3) !important;
@@ -796,12 +796,12 @@ textarea.form-control {
 }
 
 .input-group-btn {
-	display: flex !important;
+	display: flex;
 	width: auto !important;
 }
 
 .input-group-btn > .btn {
-	display: inline-flex !important;
+	display: inline-flex;
 	align-items: center;
 	height: auto;
 	min-height: 38px;
@@ -1518,7 +1518,7 @@ input:focus-visible + .switchery {
 
 /* Round icon buttons (tab editor actions, add buttons): compact and consistent */
 .btn.btn-circle {
-	display: inline-flex !important;
+	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	width: 34px;
@@ -1552,7 +1552,7 @@ input:focus-visible + .switchery {
 
 /* News list (Settings > About): the pulsing dot sat on top of the title's first letter */
 .panel-heading .panel-title {
-	display: flex !important;
+	display: flex;
 	align-items: center;
 	gap: 10px;
 }
