@@ -409,7 +409,8 @@
 	}
 
 	function flash(group) {
-		group.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		group.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
 		group.classList.remove('qs-flash');
 		void group.offsetWidth;
 		group.classList.add('qs-flash');
@@ -471,6 +472,27 @@
 		});
 	}
 
+	// A settings page that is already built keeps any unsaved edits, so show it again instead of
+	// clicking its link (which reloads the page through loadSettingsPage2 and replaces the form)
+	function showMounted(scope, sub) {
+		var container = document.querySelector(scope);
+		var pageEl = container && container.querySelector(sub);
+		var link = container && container.querySelector('a[href="' + sub + '"]');
+		if (!pageEl || !link || !pageEl.querySelector('.vtabs') || !window.jQuery || !$.fn.tab) {
+			return false;
+		}
+		$(link).tab('show');
+		var menu = /changeSettingsMenu\('([^']+)'\)/.exec((link.parentElement && link.parentElement.getAttribute('onclick')) || '');
+		if (menu && typeof changeSettingsMenu === 'function') {
+			changeSettingsMenu(menu[1]);
+		}
+		// Keep the phone dropdown in step with the tabs
+		container.querySelectorAll('.settings-dropdown-box option[value="#' + link.id + '"]').forEach(function (option) {
+			option.parentElement.value = option.value;
+		});
+		return true;
+	}
+
 	function open(item, newWindow) {
 		if (!item) {
 			return;
@@ -484,12 +506,20 @@
 		}
 		tabActions(fakeEvent(false), item.tabId);
 		var scope = '#internal-' + item.tabId;
+		var reveal = item.kind === 'field' ? function () {
+			revealField(scope, item, token);
+		} : null;
 		clickWhenReady(scope, item.main, token, function () {
-			if (item.sub) {
-				clickWhenReady(scope, item.sub, token, item.kind === 'field' ? function () {
-					revealField(scope, item, token);
-				} : null);
+			if (!item.sub) {
+				return;
 			}
+			if (showMounted(scope, item.sub)) {
+				if (reveal) {
+					reveal();
+				}
+				return;
+			}
+			clickWhenReady(scope, item.sub, token, reveal);
 		});
 	}
 
