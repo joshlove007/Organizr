@@ -7,18 +7,26 @@
  */
 
 /* ---------- Tokens ---------- */
+@font-face {
+	font-family: "Inter";
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("../fork/fonts/InterVariable.woff2") format("woff2");
+}
+
 :root {
 	--m-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
 	--m-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-	--m-bg: #0b0f16;
-	--m-shell: #0f141d;
-	--m-card: #141a24;
-	--m-raised: #1a2130;
-	--m-input: #0f141d;
-	--m-hover: rgba(148, 163, 184, 0.08);
-	--m-border: rgba(148, 163, 184, 0.12);
-	--m-border-strong: rgba(148, 163, 184, 0.22);
+	--m-bg: #090c11;
+	--m-shell: #0d1117;
+	--m-card: #11161e;
+	--m-raised: #171d27;
+	--m-input: #0c1016;
+	--m-hover: rgba(148, 163, 184, 0.07);
+	--m-border: rgba(148, 163, 184, 0.10);
+	--m-border-strong: rgba(148, 163, 184, 0.18);
 
 	--m-text: #e6eaf2;
 	--m-text-2: #a7b0c0;
@@ -104,7 +112,9 @@ textarea,
 body {
 	color: var(--m-text-2);
 	font-size: 14px;
-	letter-spacing: 0;
+	letter-spacing: -0.003em;
+	font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+	text-rendering: optimizeLegibility;
 }
 
 h1, h2, h3, h4, h5, h6,
@@ -255,24 +265,88 @@ hr {
 #side-menu li a {
 	color: var(--m-text-2);
 	border-left: 0;
-	transition: background 0.15s var(--m-ease), color 0.15s var(--m-ease);
+	transition: background 0.15s var(--m-ease), color 0.15s var(--m-ease), width 0.12s var(--m-ease);
 }
 
-/* Links are 240px wide in an expanded 240px sidebar, so only the right side gets a gap;
-   the collapsed (60px) sidebar is unaffected. The Horizontal style lays links out in a row
-   with auto widths, so it keeps its own sizing. */
+/* Rail: each link is a 44px rounded tile centred in the 60px collapsed sidebar. When the sidebar
+   opens (hover, or .show-sidebar on mobile) the tile stretches into a full row. The icon keeps the
+   same left offset in both states, so nothing jumps. The Horizontal style keeps its own sizing. */
 html:not([data-org-style="horizontal"]) #side-menu > li > a,
 html:not([data-org-style="horizontal"]) #side-menu ul > li > a {
-	width: 232px;
-	margin: 2px 8px 2px 0;
-	border-radius: 0 10px 10px 0;
+	display: flex;
+	align-items: center;
+	position: relative;
+	width: 44px;
+	margin: 2px 8px;
+	padding: 11px 12px !important;
+	border-radius: 12px;
+	white-space: nowrap;
+	overflow: hidden;
 }
 
+/* Name, count and arrow in one row: the count sits right, leaving room for the arrow.
+   organizr.css positions tab names absolutely; the flex row lays them out instead. */
+html:not([data-org-style="horizontal"]) #side-menu li > a > .hide-menu {
+	flex: 1 1 auto;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	position: static !important;
+	top: auto !important;
+}
+
+html:not([data-org-style="horizontal"]) #side-menu li > a .label {
+	float: none;
+	margin: 0 20px 0 auto;
+	height: auto;
+	min-width: 0;
+	line-height: 1.3;
+	font-size: 11px;
+}
+
+html:not([data-org-style="horizontal"]) #side-menu li > a .fa.arrow {
+	top: 50%;
+	right: 12px;
+	transform: translateY(-50%);
+	font-size: 12px;
+	opacity: 0.6;
+}
+
+html:not([data-org-style="horizontal"]) .sidebar:hover #side-menu > li > a,
+html:not([data-org-style="horizontal"]) .sidebar:hover #side-menu ul > li > a,
+html:not([data-org-style="horizontal"]) .show-sidebar #side-menu > li > a,
+html:not([data-org-style="horizontal"]) .show-sidebar #side-menu ul > li > a {
+	width: 224px;
+}
+
+/* Lighter, smaller icons than the template's 2em solid glyphs */
 #side-menu li a i,
-#side-menu li a img {
+#side-menu li a .fa-fw {
+	flex: none;
+	font-size: 18px !important;
+	width: 20px;
+	margin-right: 14px;
 	color: inherit;
-	opacity: 0.85;
+	opacity: 0.8;
 	transition: opacity 0.15s var(--m-ease);
+	vertical-align: -2px;
+}
+
+#side-menu li a img {
+	flex: none;
+	width: 20px !important;
+	height: 20px !important;
+	margin-right: 14px;
+	border-radius: 5px;
+	object-fit: contain;
+	opacity: 0.9;
+}
+
+#side-menu li a .sidebar-tabName,
+#side-menu li a .hide-menu {
+	font-size: 13.5px;
+	font-weight: 500;
+	letter-spacing: -0.005em;
 }
 
 #side-menu > li > a:hover,
@@ -280,6 +354,7 @@ html:not([data-org-style="horizontal"]) #side-menu ul > li > a {
 #side-menu ul > li > a:hover,
 #side-menu ul > li > a:focus {
 	background: var(--m-hover);
+	color: var(--m-text);
 }
 
 #side-menu li a:hover i,
@@ -289,13 +364,17 @@ html:not([data-org-style="horizontal"]) #side-menu ul > li > a {
 	opacity: 1;
 }
 
-/* Active tab: soft accent pill with a bright marker, instead of a grey inset bar */
+/* Active tab: a filled tile with accent icon, no side bar */
 #side-menu > li > a.active,
 #side-menu > li > ul > li > a.active {
 	color: var(--m-text);
 	background: var(--m-accent-soft);
 	font-weight: 600;
-	box-shadow: inset 3px 0 0 0 var(--m-accent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-accent) 22%, transparent);
+}
+
+#side-menu li a.active i {
+	color: var(--m-accent);
 }
 
 #side-menu li a.active i,
@@ -309,8 +388,19 @@ html:not([data-org-style="horizontal"]) #side-menu ul > li > a {
 }
 
 #side-menu ul.nav-second-level > li > a {
-	padding-top: 9px;
-	padding-bottom: 9px;
+	padding-top: 9px !important;
+	padding-bottom: 9px !important;
+}
+
+/* Category arrows and counts only make sense in the open sidebar */
+.sidebar:not(:hover) #side-menu .label,
+.sidebar:not(:hover) #side-menu .fa.arrow {
+	opacity: 0;
+}
+
+.show-sidebar .sidebar #side-menu .label,
+.show-sidebar .sidebar #side-menu .fa.arrow {
+	opacity: 1;
 }
 
 #side-menu .label,
@@ -556,18 +646,96 @@ html:not([data-org-style="horizontal"]) #side-menu ul > li > a {
 	box-shadow: inset 0 0 0 1px var(--m-accent-ring);
 }
 
-.tabs-vertical li a {
-	border-radius: 10px;
-	color: var(--m-text-2);
+/* Third-level settings nav (e.g. Sign-in > Passwords / Single Sign-On / ...): a padded list in its
+   own column, with the selected item as a filled row. The template's table layout, -1px margin and
+   2px right border made the selected item collide with the divider. */
+.vtabs {
+	display: flex !important;
+	width: 100%;
+	align-items: stretch;
+}
+
+.vtabs .tabs-vertical {
+	display: block !important;
+	flex: 0 0 210px;
+	width: 210px !important;
+	padding: 14px 10px !important;
+	margin: 0 !important;
+	border-right: 1px solid var(--m-border) !important;
+	background: transparent !important;
+}
+
+.vtabs .tab-content {
+	display: block !important;
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 22px 26px !important;
+}
+
+.tabs-vertical li {
+	float: none !important;
+	margin: 0 !important;
+}
+
+.tabs-vertical li a,
+.customvtab .tabs-vertical li a {
+	display: block;
+	margin: 0 0 2px !important;
+	padding: 9px 12px !important;
+	border: 0 !important;
+	border-radius: 9px;
+	color: var(--m-text-2) !important;
+	background: transparent !important;
+	font-size: 13.5px;
+	font-weight: 500;
+	line-height: 1.35;
+	white-space: normal;
+}
+
+.tabs-vertical li a:hover,
+.customvtab .tabs-vertical li a:hover {
+	background: var(--m-hover) !important;
+	color: var(--m-text) !important;
 }
 
 .tabs-vertical li.active a,
 .tabs-vertical li.active a:hover,
-.tabs-vertical li.active a:focus {
+.tabs-vertical li.active a:focus,
+.customvtab .tabs-vertical li.active a,
+.customvtab .tabs-vertical li.active a:hover,
+.customvtab .tabs-vertical li.active a:focus {
 	background: var(--m-accent-soft) !important;
 	color: var(--m-text) !important;
-	border-right: 0;
-	box-shadow: inset 3px 0 0 var(--m-accent);
+	border-right: 0 !important;
+	box-shadow: none;
+	font-weight: 600;
+}
+
+@media (max-width: 767px) {
+	.vtabs {
+		flex-direction: column;
+	}
+
+	.vtabs .tabs-vertical {
+		display: flex !important;
+		flex: none;
+		width: auto !important;
+		gap: 4px;
+		overflow-x: auto;
+		padding: 10px !important;
+		border-right: 0 !important;
+		border-bottom: 1px solid var(--m-border) !important;
+	}
+
+	.tabs-vertical li a,
+	.customvtab .tabs-vertical li a {
+		white-space: nowrap;
+		margin: 0 !important;
+	}
+
+	.vtabs .tab-content {
+		padding: 16px !important;
+	}
 }
 
 /* ---------- Forms ---------- */
@@ -586,21 +754,81 @@ textarea.form-control {
 	transition: border-color 0.15s var(--m-ease), box-shadow 0.15s var(--m-ease);
 }
 
-.input-group .form-control:not(:first-child),
-.input-group-addon:not(:first-child) {
+/* Input groups: Organizr puts hidden inputs first, so :first-child can't be trusted. Join edges by
+   what actually sits next to the field instead. */
+.input-group {
+	display: flex !important;
+	align-items: stretch;
+	width: 100%;
+}
+
+.input-group > .form-control {
+	flex: 1 1 auto;
+	width: auto !important;
+	min-width: 0;
+	float: none !important;
+}
+
+.input-group > .form-control:has(~ .input-group-btn),
+.input-group > .form-control:has(~ .input-group-addon) {
+	border-top-right-radius: 0 !important;
+	border-bottom-right-radius: 0 !important;
+}
+
+.input-group-addon ~ .form-control,
+.input-group-btn ~ .form-control,
+.input-group > .form-control ~ .input-group-addon {
 	border-top-left-radius: 0 !important;
 	border-bottom-left-radius: 0 !important;
 }
 
-.input-group .form-control:not(:last-child),
-.input-group-addon:not(:last-child) {
+.input-group-addon:has(~ .form-control) {
 	border-top-right-radius: 0 !important;
 	border-bottom-right-radius: 0 !important;
 }
 
 .input-group-addon {
+	display: flex !important;
+	align-items: center;
+	width: auto !important;
 	color: var(--m-text-3) !important;
 	background: var(--m-raised) !important;
+}
+
+.input-group-btn {
+	display: flex !important;
+	width: auto !important;
+}
+
+.input-group-btn > .btn {
+	display: inline-flex !important;
+	align-items: center;
+	height: auto;
+	min-height: 38px;
+	margin: 0 0 0 -1px !important;
+	padding: 0 12px !important;
+	border-radius: 0 !important;
+	background: var(--m-raised) !important;
+	border: 1px solid var(--m-border-strong) !important;
+	color: var(--m-text-2) !important;
+	box-shadow: none !important;
+	filter: none;
+}
+
+.input-group-btn > .btn:hover {
+	background: var(--m-hover) !important;
+	color: var(--m-text) !important;
+}
+
+.input-group-btn:last-child > .btn:last-child {
+	border-top-right-radius: 10px !important;
+	border-bottom-right-radius: 10px !important;
+}
+
+.input-group-btn:first-child > .btn:first-child {
+	margin-left: 0 !important;
+	border-top-left-radius: 10px !important;
+	border-bottom-left-radius: 10px !important;
 }
 
 .form-control:hover {
@@ -1191,8 +1419,179 @@ html[data-org-style="light"] .panel-heading .text-white {
 	background: transparent !important;
 }
 
+/* Toggles: Switchery writes green/red inline styles; replace them with a compact accent switch.
+   The checkbox sits right before its .switchery, so its :checked state drives the look. */
 .switchery {
-	box-shadow: inset 0 0 0 1px var(--m-border-strong) !important;
+	width: 40px !important;
+	height: 22px !important;
+	border-radius: 999px !important;
+	background-color: var(--m-border-strong) !important;
+	border: 0 !important;
+	box-shadow: none !important;
+	vertical-align: middle;
+	transition: background-color 0.18s var(--m-ease) !important;
+}
+
+.switchery > small {
+	width: 18px !important;
+	height: 18px !important;
+	top: 2px !important;
+	left: 2px !important;
+	background: #ffffff !important;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+	transition: left 0.18s var(--m-ease) !important;
+}
+
+input:checked + .switchery {
+	background-color: var(--m-accent-solid) !important;
+}
+
+input:checked + .switchery > small {
+	left: 20px !important;
+}
+
+input:disabled + .switchery {
+	opacity: 0.5;
+}
+
+input:focus-visible + .switchery {
+	outline: 2px solid var(--m-accent);
+	outline-offset: 2px;
+}
+
+/* Buttons: icon and label in one centred row. The template's .btn-label is a shaded block with
+   negative margins; here it's just the icon. */
+.btn {
+	line-height: 1.3 !important;
+	padding: 9px 16px;
+	font-size: 13.5px;
+	vertical-align: middle;
+}
+
+.btn i,
+.btn .fa,
+.btn .mdi,
+.btn [class^="ti-"] {
+	vertical-align: -1px;
+}
+
+/* Space only after a leading icon */
+.btn > i:first-child:not(:last-child),
+.btn > .btn-label:first-child,
+.btn > .fa:first-child:not(:last-child),
+.btn > .mdi:first-child:not(:last-child) {
+	margin-right: 6px;
+}
+
+.btn.btn-sm {
+	padding: 7px 12px;
+	font-size: 12.5px;
+}
+
+.btn.btn-xs {
+	padding: 4px 8px;
+	font-size: 12px;
+}
+
+.btn .btn-label {
+	display: inline;
+	background: transparent !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border-radius: 0 !important;
+}
+
+.btn > .btn-label:first-child {
+	margin-right: 6px !important;
+}
+
+.btn .btn-label + span {
+	margin: 0;
+}
+
+/* A full-width button in a narrow column grows to fit its label instead of spilling text out */
+.btn-block {
+	width: max-content;
+	min-width: 100%;
+	max-width: none;
+}
+
+/* Round icon buttons (tab editor actions, add buttons): compact and consistent */
+.btn.btn-circle {
+	display: inline-flex !important;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	padding: 0 !important;
+	font-size: 14px;
+}
+
+.btn.btn-circle.btn-lg {
+	width: 36px;
+	height: 36px;
+	font-size: 15px;
+}
+
+/* Controls inside table rows (tab editor, groups) stay compact so columns don't squeeze them */
+.table .form-control,
+.jsgrid .form-control,
+.jsgrid select,
+.jsgrid input[type="text"] {
+	min-height: 32px;
+	height: 32px;
+	padding: 4px 26px 4px 10px;
+	font-size: 13px;
+	border-radius: 8px !important;
+}
+
+.table input.form-control,
+.jsgrid input[type="text"] {
+	padding-right: 10px;
+}
+
+/* News list (Settings > About): the pulsing dot sat on top of the title's first letter */
+.panel-heading .panel-title {
+	display: flex !important;
+	align-items: center;
+	gap: 10px;
+}
+
+.panel-heading .panel-title > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	flex-direction: row-reverse;
+	justify-content: flex-end;
+}
+
+.panel-heading .notify {
+	position: relative !important;
+	top: auto !important;
+	right: auto !important;
+	left: auto !important;
+	float: none !important;
+	margin: 0 !important;
+	width: 10px;
+	height: 10px;
+	flex: none;
+}
+
+.panel-heading .notify .point {
+	width: 8px !important;
+	height: 8px !important;
+	left: 1px !important;
+	top: 1px !important;
+	background: var(--m-danger) !important;
+}
+
+.panel-heading .notify .heartbit {
+	width: 10px !important;
+	height: 10px !important;
+	top: 0 !important;
+	left: 0 !important;
+	border-width: 1px !important;
+	border-color: var(--m-danger) !important;
 }
 
 /* Gentle entrance instead of Organizr's bouncy animations. "backwards" (not "both") so the card
