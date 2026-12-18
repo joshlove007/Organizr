@@ -4,7 +4,9 @@
 
 	var LISTS = [
 		{
-			api: /api\/v2\/tabs(\?|$)/,
+			// Includes single-tab saves (PUT api/v2/tabs/<id>, e.g. a category change), which update a
+			// row without rebuilding the table
+			api: /api\/v2\/tabs(\/[^/?]+)?(\?|$)/,
 			container: '#tabEditorTable',
 			// The box goes above the table, inside the Tab Editor panel
 			anchor: function (list) {
@@ -106,6 +108,10 @@
 			});
 			anchor.parentNode.insertBefore(box, anchor);
 			list.forkFilterBox = box;
+			// Edits inside the list (a category picked in a row, say) can change what matches
+			list.addEventListener('change', function () {
+				apply(config, list, input.value);
+			});
 		}
 		// The list was just rebuilt (first load or after a save), so keep the current filter applied
 		apply(config, list, box.querySelector('input').value);
