@@ -67,6 +67,9 @@
 				if (image) {
 					image.classList.toggle('fork-list-hidden', !match);
 				}
+				// Isotope only shrinks filtered items, so also take their links out of keyboard and
+				// screen-reader navigation
+				link.hidden = !match;
 			},
 			after: function (list) {
 				var $list = window.jQuery ? jQuery(list) : null;
