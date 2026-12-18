@@ -60,7 +60,9 @@
 		{ path: /^calendar$/, name: 'the calendar sources', widget: homepageItem('calendar') },
 		{ path: /^tautulli\/data$/, name: 'Tautulli', widget: homepageItem('tautulli') },
 		{ path: /^weather\/data$/, name: 'the weather service', widget: homepageItem('WeatherAndAir') },
-		{ path: /^monitorr\/data$/, name: 'Monitorr', widget: homepageItem('Monitorr') },
+		{ path: /^monitorr\/data$/, name: 'Monitorr', widget: homepageItem('Monitorr'), failedWith200: function (m, response) {
+			return !(response && response.data);
+		} },
 		{ path: /^kuma\/data$/, name: 'Uptime Kuma', widget: homepageItem('UptimeKuma') },
 		{ path: /^prompage\/data$/, name: 'PromPage', widget: homepageItem('PromPage') },
 		{ path: /^speedtest\/data$/, name: 'Speedtest', widget: homepageItem('Speedtest') },
@@ -77,11 +79,13 @@
 		{ path: /^(plex|emby|jellyfin)\/playlists$/, widget: function (m) { return byId('homepageOrder' + m[1] + 'playlist'); } },
 		// With "combine downloaders" on, each one is a tab in the shared widget and its own div is
 		// empty. Standalone Sonarr/Radarr queues live in homepageOrderSonarrQueue/RadarrQueue.
-		// JDownloader and uTorrent answer 200 without queue content when they can't reach the app.
+		// JDownloader and uTorrent answer 200 without queue content when they can't reach the app;
+		// the others say content: false. A real empty queue still has a content object.
 		{ path: new RegExp('^(' + DOWNLOADERS + ')\\/queue$'), downloader: true, widget: function (m) {
 			return byId('combined-' + m[1]) || byId('homepageOrder' + m[1] + 'Queue') || byId('homepageOrder' + m[1]);
 		}, failedWith200: function (m, response) {
-			return (m[1] === 'jdownloader' || m[1] === 'utorrent') && !(response && response.data && response.data.content);
+			var content = response && response.data ? response.data.content : undefined;
+			return content === false || ((m[1] === 'jdownloader' || m[1] === 'utorrent') && !content);
 		} }
 	];
 
@@ -143,15 +147,23 @@
 	function errorText(xhr) {
 		var message = '';
 		try {
-			var response = (xhr.responseJSON || JSON.parse(xhr.responseText)).response;
-			message = response.message || '';
-			// Some items (Plex) put the error text in data instead
-			if (!message && typeof response.data === 'string') {
-				message = response.data;
-			} else if (!message && Array.isArray(response.data)) {
-				message = response.data.filter(function (item) {
-					return typeof item === 'string';
-				}).join('; ');
+			var json = xhr.responseJSON || JSON.parse(xhr.responseText);
+			var response = json.response;
+			if (response) {
+				message = response.message || '';
+				// Some items (Plex) put the error text in data instead
+				if (!message && typeof response.data === 'string') {
+					message = response.data;
+				} else if (!message && Array.isArray(response.data)) {
+					message = response.data.filter(function (item) {
+						return typeof item === 'string';
+					}).join('; ');
+				}
+			} else if (json.exception && json.exception[0] && json.exception[0].message) {
+				// Slim's own error output when a handler throws (only admins get it unredacted)
+				message = json.exception[0].message;
+			} else if (typeof json.message === 'string') {
+				message = json.message;
 			}
 		} catch (e) {}
 		// jQuery also reports a 2xx it couldn't parse (e.g. a PHP warning printed before the JSON)
@@ -235,21 +247,31 @@
 		markBadge(route.badge, route.name);
 	}
 
-	// Organizr aborts a request when it starts the same one again. If an automatic refresh replaced
-	// a request that had already been waiting this long, the app is too slow to ever answer before
-	// the next poll, so report that. Aborts caused by the user (a click or key, which also covers
-	// leaving the homepage) or by unloading are ignored.
+	// Organizr aborts a request when it starts the same one again. If automatic refreshes keep
+	// replacing a request before anything comes back for this long, the app is too slow to answer
+	// between polls, so report that. Aborts caused by user input or leaving the page are ignored.
 	var SLOW_MS = 8000;
+	var USER_EVENTS = /^(click|dblclick|auxclick|mousedown|mouseup|pointerdown|pointerup|touchstart|touchend|keydown|keyup|keypress|submit|change|input|beforeunload|unload|pagehide|popstate|hashchange)$/;
 	var lastSent = {};
+	var lastSettled = {};
+	var waitingSince = {};
+
+	function settled(route) {
+		lastSettled[route.key] = Date.now();
+		delete waitingSince[route.key];
+	}
 
 	$(document).ajaxSend(function (event, xhr, settings) {
 		if (loading) {
 			settings.forkWidgetLoad = true;
 		}
-		settings.forkSentAt = Date.now();
 		var route = findRoute(settings);
 		if (route) {
-			lastSent[route.key] = settings.forkSentAt;
+			var now = Date.now();
+			lastSent[route.key] = now;
+			if (!waitingSince[route.key]) {
+				waitingSince[route.key] = now;
+			}
 			liveRegion(route.widget);
 		}
 	});
@@ -260,20 +282,25 @@
 			return;
 		}
 		if (xhr.statusText === 'abort') {
-			var abortedAt = Date.now();
-			var waited = abortedAt - (settings.forkSentAt || abortedAt);
-			// Refresh timers run with no current event; user actions and unloads have one
-			if (waited < SLOW_MS || window.event) {
+			// Timers and chained requests (e.g. Emby Live TV loading activity after stats) are
+			// automatic; clicks, keys and unloads are the user
+			if (window.event && USER_EVENTS.test(window.event.type)) {
+				delete waitingSince[route.key];
 				return;
 			}
+			var abortedAt = Date.now();
 			// abortAll() runs right before the replacement request is sent
 			setTimeout(function () {
-				if ((lastSent[route.key] || 0) >= abortedAt && document.contains(route.widget)) {
-					fail(route, 'No answer after ' + Math.round(waited / 1000) + ' seconds; the request was replaced by the next refresh.');
+				var replaced = (lastSent[route.key] || 0) >= abortedAt;
+				var stillWaiting = (lastSettled[route.key] || 0) < abortedAt && waitingSince[route.key];
+				var waited = abortedAt - (waitingSince[route.key] || abortedAt);
+				if (replaced && stillWaiting && waited >= SLOW_MS && document.contains(route.widget)) {
+					fail(route, 'No answer after ' + Math.round(waited / 1000) + ' seconds; each refresh replaced the previous request.');
 				}
 			}, 0);
 			return;
 		}
+		settled(route);
 		fail(route, errorText(xhr));
 	});
 
@@ -282,8 +309,15 @@
 		if (!route) {
 			return;
 		}
-		if (route.failedWith200 && route.failedWith200((xhr.responseJSON || {}).response)) {
-			fail(route, route.name + ' did not return its queue. Check its address and login.');
+		settled(route);
+		var response = (xhr.responseJSON || {}).response;
+		// Some items report a failure with HTTP 200 and result "error" (UniFi, Pi-hole)
+		if (response && response.result === 'error') {
+			fail(route, response.message || route.name + ' returned an error.');
+			return;
+		}
+		if (route.failedWith200 && route.failedWith200(response)) {
+			fail(route, route.name + ' did not return its data. Check its address and login.');
 			return;
 		}
 		if (failures(route.widget)[route.key] !== undefined) {

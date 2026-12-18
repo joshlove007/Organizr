@@ -4,14 +4,15 @@
  *
  * When a homepage item can't reach its app, the API answers with the underlying error, e.g.
  * "cURL error 7: Failed to connect to 192.168.1.20:8080", and an uncaught exception comes back
- * as Slim's error page with the exception details. Any user who can see the widget gets that,
- * including internal addresses. Admins still get the full response; everyone else gets a generic
- * one. Exceptions are still logged by Slim's error middleware. Only failed GET requests to
- * /homepage/... are touched.
+ * as Slim's error output with the exception details. Some items (UniFi, Pi-hole) even send the
+ * error with HTTP 200 and result "error". Any user who can see the widget gets that, including
+ * internal addresses. Admins still get the full response; everyone else gets a generic one.
+ * Exceptions are still logged by Slim's error middleware. Only GET requests to /homepage/... are
+ * touched, and the donation popup's deliberate error page is left alone.
  */
 $app->add(function ($request, $handler) {
 	$response = $handler->handle($request);
-	if ($response->getStatusCode() < 400 || strtoupper($request->getMethod()) !== 'GET') {
+	if (strtoupper($request->getMethod()) !== 'GET') {
 		return $response;
 	}
 	// Match the route the way Slim does: decoded path, relative to the API base path
@@ -20,11 +21,24 @@ $app->add(function ($request, $handler) {
 	if ($base !== '' && stripos($path, $base) === 0) {
 		$path = substr($path, strlen($base));
 	}
-	if (!preg_match('#^/homepage/#i', $path)) {
+	if (!preg_match('#^/homepage/#i', $path) || preg_match('#^/homepage/donate/error/?$#i', $path)) {
 		return $response;
 	}
-	$Organizr = new Organizr();
-	if ($Organizr->qualifyRequest(1)) {
+	$failed = $response->getStatusCode() >= 400;
+	if (!$failed) {
+		// Cheap text check first so successful payloads aren't decoded on every poll
+		$text = (string)$response->getBody();
+		$failed = preg_match('/"result"\s*:\s*"error"/', $text) === 1;
+	}
+	if (!$failed) {
+		return $response;
+	}
+	try {
+		$isAdmin = (new Organizr())->qualifyRequest(1);
+	} catch (\Throwable $e) {
+		$isAdmin = false;
+	}
+	if ($isAdmin) {
 		return $response;
 	}
 	$body = json_decode((string)$response->getBody(), true);
