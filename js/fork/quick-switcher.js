@@ -303,6 +303,10 @@
 		});
 		// Listen on the whole dialog so the keys still work if focus ends up elsewhere inside it
 		root.addEventListener('keydown', function (e) {
+			// Enter/arrows while an IME is composing belong to the IME, not the switcher
+			if (e.isComposing || e.keyCode === 229) {
+				return;
+			}
 			if (e.key === 'ArrowDown') {
 				e.preventDefault();
 				move(1);
@@ -339,8 +343,9 @@
 		if (!window.activeInfo || !activeInfo.tabs) {
 			return;
 		}
-		// An editor popup keeps focus to itself, and Esc would close it (and lose unsaved changes)
-		if (document.querySelector('.mfp-wrap, .custombox-content')) {
+		// An editor popup keeps focus to itself, and Esc would close it (and lose unsaved changes).
+		// Bootstrap modals also pull focus back, which would leave the search box unusable.
+		if (document.querySelector('.mfp-wrap, .custombox-content, .modal.in, .modal.show')) {
 			return;
 		}
 		if (!root) {
@@ -390,6 +395,9 @@
 	}
 
 	document.addEventListener('keydown', function (e) {
+		if (e.isComposing) {
+			return;
+		}
 		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
 			e.preventDefault();
 			toggle();
