@@ -1039,7 +1039,8 @@ table.dataTable tbody tr,
 .color-table.inverse-table thead th,
 .color-table.dark-table thead th,
 .color-table.primary-table thead th,
-table.dataTable thead th {
+table.dataTable thead th,
+table.dataTable thead tr th {
 	background: transparent !important;
 	color: var(--m-text-3) !important;
 	font-size: 11px;
@@ -1217,6 +1218,16 @@ table.dataTable thead th {
 
 .custombox-content > * {
 	background: var(--m-bg) !important;
+}
+
+/* The full-screen homepage item editor already draws its own card (.panel), so the popup form
+   around it is just a frame, not a second card */
+.custombox-fullscreen .white-popup {
+	background: transparent !important;
+	border: 0;
+	border-radius: 0 !important;
+	box-shadow: none;
+	padding-top: 24px;
 }
 
 /* Organizr ships SweetAlert 2.x (.swal-*); the older class names are kept for plugins */

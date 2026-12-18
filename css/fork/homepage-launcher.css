@@ -62,6 +62,13 @@
 	border-radius: 6px;
 }
 
+/* Touch screens have no keyboard shortcut to advertise */
+@media (hover: none) and (pointer: coarse) {
+	.fl-search kbd {
+		display: none;
+	}
+}
+
 .fl-group + .fl-group {
 	margin-top: 24px;
 }
@@ -152,9 +159,14 @@
 .fl-name {
 	flex: 1;
 	min-width: 0;
+	/* Up to two lines, so names like "Home Assistant" or "Synology DSM" aren't cut to a few letters */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
+	line-height: 1.25;
 	font-size: 14px;
 	font-weight: 550;
 	letter-spacing: -0.005em;
