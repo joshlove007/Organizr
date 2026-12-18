@@ -4912,7 +4912,14 @@ class Organizr
 			'homepageOrderembyrecent' => ['embyHomepagePermissions', 'recent'],
 			'homepageOrderjellyfinnowplaying' => ['jellyfinHomepagePermissions', 'streams'],
 			'homepageOrderjellyfinrecent' => ['jellyfinHomepagePermissions', 'recent'],
+			'homepageOrderSonarrQueue' => ['sonarrHomepagePermissions', 'queue'],
+			'homepageOrderRadarrQueue' => ['radarrHomepagePermissions', 'queue'],
 		];
+		$widgetPermissions = array_change_key_case($widgetPermissions, CASE_LOWER);
+		// A download client only feeds the combined downloader while it is turned on itself
+		$combines = function ($client, $enabledKey) {
+			return !empty($this->config[$client . 'Combine']) && !empty($this->config[$enabledKey]);
+		};
 		$homepageList = '<div class="col-lg-12"><h4 lang="en">Drag Homepage Items to Order Them</h4></div><div id="homepage-items-sort" class="external-events">';
 		$inputList = '<form id="homepage-values" class="row">';
 		foreach ($homepageOrder as $key => $val) {
@@ -5058,7 +5065,7 @@ class Organizr
 				case 'homepageOrderdownloader':
 					$class = 'bg-inverse';
 					$image = 'plugins/images/tabs/downloader.png';
-					if (!$this->config['jdownloaderCombine'] && !$this->config['sabnzbdCombine'] && !$this->config['nzbgetCombine'] && !$this->config['rTorrentCombine'] && !$this->config['delugeCombine'] && !$this->config['transmissionCombine'] && !$this->config['qBittorrentCombine'] && !$this->config['uTorrentCombine'] && !(($this->config['homepageSonarrQueueCombine'] ?? false) && $widgetEnabled('sonarrHomepagePermissions', 'queue')) && !(($this->config['homepageRadarrQueueCombine'] ?? false) && $widgetEnabled('radarrHomepagePermissions', 'queue'))) { // Fork: the Sonarr/Radarr queues feed the combined downloader too when they're on
+					if (!$combines('jdownloader', 'homepageJdownloaderEnabled') && !$combines('sabnzbd', 'homepageSabnzbdEnabled') && !$combines('nzbget', 'homepageNzbgetEnabled') && !$combines('rTorrent', 'homepagerTorrentEnabled') && !$combines('deluge', 'homepageDelugeEnabled') && !$combines('transmission', 'homepageTransmissionEnabled') && !$combines('qBittorrent', 'homepageqBittorrentEnabled') && !$combines('uTorrent', 'homepageuTorrentEnabled') && !(($this->config['homepageSonarrQueueCombine'] ?? false) && $widgetEnabled('sonarrHomepagePermissions', 'queue')) && !(($this->config['homepageRadarrQueueCombine'] ?? false) && $widgetEnabled('radarrHomepagePermissions', 'queue'))) { // Fork: only sources that are turned on count, and the Sonarr/Radarr queues feed the combined downloader too
 						$class .= ' faded';
 					}
 					break;
@@ -5198,9 +5205,9 @@ class Organizr
 					break;
 			}
 			// Fork: Now Playing / Recent / Playlist tiles also need their own switch, not just the server's
-			if (isset($widgetPermissions[$key])) {
+			if (isset($widgetPermissions[strtolower($key)])) {
 				$class = trim(str_replace(' faded', '', $class));
-				if (!$widgetEnabled($widgetPermissions[$key][0], $widgetPermissions[$key][1])) {
+				if (!$widgetEnabled($widgetPermissions[strtolower($key)][0], $widgetPermissions[strtolower($key)][1])) {
 					$class .= ' faded';
 				}
 			}
