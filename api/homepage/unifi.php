@@ -215,6 +215,13 @@ trait UnifiHomepageItem
 		try {
 			$api['content']['unifi'] = array();
 			$login = $this->unifiLogin();
+			if (!$login) {
+				// Fork: keep the login error instead of falling through to a 200 "success"
+				if (($GLOBALS['responseCode'] ?? 200) < 400) {
+					$this->setAPIResponse('error', 'Unifi login failed', 409);
+				}
+				return false;
+			}
 			if ($login) {
 				$url = $this->qualifyURL($this->config['unifiURL']);
 				$unifiOS = $login['unifiOS'];
