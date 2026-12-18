@@ -25,6 +25,10 @@
 	}
 
 	$(document).on('input change', '.addFormTick :input', function () {
+		// Only fields that are saved count: Select2's search box, for one, is an unnamed textarea
+		if (!this.name || this.classList.contains('select2-search__field')) {
+			return;
+		}
 		var form = this.form || $(this).closest('form')[0];
 		if (form) {
 			form.setAttribute('data-fork-edits', String(editCount(form) + 1));
@@ -55,35 +59,50 @@
 		}
 	});
 
-	$(document).ajaxSuccess(function (event, xhr) {
+	function markSaved(form, edits) {
+		if (form && edits > savedCount(form)) {
+			form.setAttribute('data-fork-saved', String(edits));
+		}
+	}
+
+	// Plugin settings popups keep their <form> but reload its fields from the server every time they
+	// open (custom.js '[id$=-settings-button]' handler). Once that reload succeeds the old edits are
+	// gone, so everything up to now counts as settled. Counts only ever go up, so a slow response from
+	// an earlier save can't mark newer edits as saved.
+	var reloading = [];
+	$(document).on('click', '[id$=-settings-button]', function () {
+		var prefix = this.getAttribute('data-config-prefix');
+		var api = this.getAttribute('data-api');
+		if (this.getAttribute('data-bind') !== 'true' || !api || api === 'false' || !prefix || prefix === 'false') {
+			return;
+		}
+		var items = document.getElementById(prefix + '-settings-items');
+		var form = items ? items.closest('form') : null;
+		if (form) {
+			reloading.push({ api: api, form: form });
+		}
+	});
+
+	$(document).ajaxSuccess(function (event, xhr, settings) {
 		var save = xhr && xhr.forkSave;
 		var result = xhr && xhr.responseJSON && xhr.responseJSON.response ? xhr.responseJSON.response.result : '';
-		if (save && result !== 'error' && save.edits > savedCount(save.form)) {
-			save.form.setAttribute('data-fork-saved', String(save.edits));
+		if (save && result !== 'error') {
+			markSaved(save.form, save.edits);
 		}
+		var url = (settings && settings.url) || '';
+		reloading = reloading.filter(function (entry) {
+			if (url !== entry.api && url.slice(-entry.api.length - 1) !== '/' + entry.api) {
+				return true;
+			}
+			// The fields were rebuilt by upstream's success handler, which runs before this one
+			markSaved(entry.form, editCount(entry.form));
+			return false;
+		});
 	});
 
 	function isDirty(form) {
 		return !!form && editCount(form) > savedCount(form);
 	}
-
-	function resetCounts(form) {
-		if (form) {
-			form.removeAttribute('data-fork-edits');
-			form.removeAttribute('data-fork-saved');
-		}
-	}
-
-	// Plugin settings popups keep their <form> but reload its fields from the server every time they
-	// open (custom.js '[id$=-settings-button]' handler), which throws away any old edits
-	$(document).on('click', '[id$=-settings-button]', function () {
-		var prefix = this.getAttribute('data-config-prefix');
-		if (this.getAttribute('data-bind') !== 'true' || this.getAttribute('data-api') === 'false' || !prefix || prefix === 'false') {
-			return;
-		}
-		var items = document.getElementById(prefix + '-settings-items');
-		resetCounts(items ? items.closest('form') : null);
-	});
 
 	function hasDirtyForm(root) {
 		return !!root && Array.prototype.some.call(root.querySelectorAll('form.addFormTick'), isDirty);
