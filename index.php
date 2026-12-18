@@ -48,6 +48,7 @@ $Organizr = new Organizr(true);
     <link href="css/organizr.min.css?v=<?php echo $Organizr->fileHash; ?>" rel="stylesheet">
 	<?php echo $Organizr->pluginFiles('css'); ?>
 	<?php echo $Organizr->setTheme(); ?>
+	<?php foreach (glob(__DIR__ . '/css/fork/*.css') ?: [] as $forkFile) { echo '<link href="css/fork/' . basename($forkFile) . '?v=' . $Organizr->fileHash . '" rel="stylesheet">' . PHP_EOL; } ?>
     <style id="user-appearance"></style>
     <style id="custom-theme-css"></style>
     <style id="custom-css"></style>
@@ -248,6 +249,7 @@ $Organizr = new Organizr(true);
 <script src="js/arrive.min.js"></script>
 <script src="js/functions.js?v=<?php echo $Organizr->fileHash; ?>"></script>
 <script src="js/custom.min.js?v=<?php echo $Organizr->fileHash; ?>"></script>
+<?php foreach (glob(__DIR__ . '/js/fork/*.js') ?: [] as $forkFile) { echo '<script src="js/fork/' . basename($forkFile) . '?v=' . $Organizr->fileHash . '"></script>' . PHP_EOL; } ?>
 <script id="custom-theme-javascript"></script>
 <script id="custom-javascript"></script>
 <script src="https://js.pusher.com/4.1/pusher.min.js"
