@@ -1713,15 +1713,30 @@ class Organizr
 			return $current;
 		}
 		$email = $this->sanitizeEmail($email);
-		$owner = $this->getUserByEmail($email);
-		if ($owner && (int)$owner['id'] !== (int)$user['id']) {
-			$this->setLoggerChannel('User', $user['username'] ?? '')->warning('Kept the placeholder email because another user already has ' . $email);
+		// One statement, so two sign-ins at the same moment can't both claim the address. It must not
+		// already be another account's email or username, because sign-in matches either one.
+		try {
+			$this->db->query(
+				'UPDATE [users] SET [email] = ? WHERE [id] = ? AND ([email] IS NULL OR [email] = ? OR LOWER([email]) LIKE ?)',
+				$email,
+				$user['id'],
+				'',
+				'%@placeholder.eml',
+				'AND NOT EXISTS (SELECT 1 FROM (SELECT [id] FROM [users] WHERE [id] != ? AND (LOWER([email]) = LOWER(?) OR LOWER([username]) = LOWER(?))) AS taken)',
+				$user['id'],
+				$email,
+				$email
+			);
+			$updated = $this->db->getAffectedRows() > 0;
+		} catch (Exception $e) {
+			$this->setLoggerChannel('User')->error('Failed to save email: ' . $e->getMessage());
 			return $current;
 		}
-		if ($this->updateUserById($user['id'], ['email' => $email])) {
+		if ($updated) {
 			$this->setLoggerChannel('User', $user['username'] ?? '')->info('Saved email from the sign-in source: ' . $email);
 			return $email;
 		}
+		$this->setLoggerChannel('User', $user['username'] ?? '')->warning('Kept the placeholder email because another account already uses ' . $email);
 		return $current;
 	}
 
