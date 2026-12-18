@@ -358,6 +358,36 @@
 		})();
 	}
 
+	// A dialog (e.g. "Discard unsaved changes?") may hold the page load; carry on once it has closed
+	// and handed focus back, so the field we focus next keeps it. There's no time limit while the
+	// dialog is open (the user may take a while to answer); a newer pick still cancels the wait.
+	function afterDialogs(token, done) {
+		var sawDialog = false;
+		var closedAt = 0;
+		// SweetAlert marks itself shown a moment after it is called, so look a little later
+		setTimeout(function check() {
+			if (token !== navToken) {
+				return;
+			}
+			if (document.querySelector('.swal-overlay--show-modal')) {
+				sawDialog = true;
+				closedAt = 0;
+				setTimeout(check, 100);
+				return;
+			}
+			if (!sawDialog) {
+				done();
+				return;
+			}
+			closedAt = closedAt || Date.now();
+			if (Date.now() - closedAt >= 400) {
+				done();
+			} else {
+				setTimeout(check, 100);
+			}
+		}, 150);
+	}
+
 	function clickWhenReady(scope, selector, token, done) {
 		whenReady(function () {
 			var container = document.querySelector(scope);
@@ -365,25 +395,7 @@
 		}, token, function (link) {
 			link.click();
 			if (done) {
-				// A dialog (e.g. "Discard unsaved changes?") may hold the page load; carry on once it has
-				// closed and handed focus back, so the field we focus next keeps it
-				var sawDialog = false;
-				var closedAt = 0;
-				// SweetAlert marks itself shown a moment after it is called, so look a little later
-				setTimeout(function () {
-					whenReady(function () {
-						if (document.querySelector('.swal-overlay--show-modal')) {
-							sawDialog = true;
-							closedAt = 0;
-							return null;
-						}
-						if (!sawDialog) {
-							return true;
-						}
-						closedAt = closedAt || Date.now();
-						return Date.now() - closedAt >= 400 ? true : null;
-					}, token, done);
-				}, 150);
+				afterDialogs(token, done);
 			}
 		});
 	}

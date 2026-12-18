@@ -208,6 +208,9 @@
 
 /* A setting picked from the switcher flashes so it's easy to spot */
 .qs-flash {
+	/* A settings form-group holds only floated label/field columns on desktop; contain them so the
+	   highlight covers the field instead of collapsing to a line */
+	display: flow-root;
 	border-radius: 12px;
 	animation: qs-flash 2s ease-out;
 }
