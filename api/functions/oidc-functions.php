@@ -494,6 +494,7 @@ trait OIDCFunctions
 				$updates['group'] = $groupName;
 			}
 			$this->updateUserById($existingUser['id'], $updates);
+			$existingUser['email'] = $this->fillMissingUserEmail($existingUser, $email);
 			$this->setLoggerChannel('OIDC')->info('Linked existing user: ' . $username);
 			return $existingUser;
 		}

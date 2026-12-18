@@ -1699,6 +1699,32 @@ class Organizr
 		}
 	}
 
+	/**
+	 * Save the email the sign-in source knows (LDAP mail attribute or OIDC claim) when Organizr only has
+	 * a placeholder (users created without an email get random@placeholder.eml) or nothing. Emails set
+	 * by hand are left alone. Returns the email now stored for the user.
+	 */
+	public function fillMissingUserEmail($user, $email)
+	{
+		$current = (string)($user['email'] ?? '');
+		$email = trim((string)$email);
+		$isPlaceholder = $current === '' || str_ends_with(strtolower($current), '@placeholder.eml');
+		if (!$isPlaceholder || $email === '' || !$this->validateEmail($email) || empty($user['id'])) {
+			return $current;
+		}
+		$email = $this->sanitizeEmail($email);
+		$owner = $this->getUserByEmail($email);
+		if ($owner && (int)$owner['id'] !== (int)$user['id']) {
+			$this->setLoggerChannel('User', $user['username'] ?? '')->warning('Kept the placeholder email because another user already has ' . $email);
+			return $current;
+		}
+		if ($this->updateUserById($user['id'], ['email' => $email])) {
+			$this->setLoggerChannel('User', $user['username'] ?? '')->info('Saved email from the sign-in source: ' . $email);
+			return $email;
+		}
+		return $current;
+	}
+
 	protected function invalidToken($token)
 	{
 		if (isset($_COOKIE[$this->cookieName])) {
@@ -4039,6 +4065,9 @@ class Organizr
 				// End 2FA
 				if (is_array($authSuccess) && !empty($authSuccess['photo']) && $this->canSyncUserAvatar($result['image'] ?? '')) {
 					$this->saveUserAvatar($result, $authSuccess['photo']);
+				}
+				if (is_array($authSuccess) && !empty($authSuccess['email'])) {
+					$result['email'] = $this->fillMissingUserEmail($result, $authSuccess['email']);
 				}
 				// authentication passed - 1) mark active and update token
 				$createToken = $this->createToken($result['username'], $result['email'], $days);
