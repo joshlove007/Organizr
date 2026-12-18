@@ -22,10 +22,11 @@
 
 	--m-text: #e6eaf2;
 	--m-text-2: #a7b0c0;
-	--m-text-3: #6b7588;
+	--m-text-3: #8b95a8;
 
 	--m-accent: #4c8dff;
 	--m-accent-2: #22c3d6;
+	--m-accent-solid: #2f6fe6;
 	--m-accent-text: #ffffff;
 	--m-accent-soft: rgba(76, 141, 255, 0.14);
 	--m-accent-ring: rgba(76, 141, 255, 0.40);
@@ -56,9 +57,10 @@ html[data-org-style="light"] {
 	--m-border-strong: rgba(15, 23, 42, 0.16);
 	--m-text: #0f172a;
 	--m-text-2: #475569;
-	--m-text-3: #94a3b8;
+	--m-text-3: #5b6b82;
 	--m-accent: #2563eb;
 	--m-accent-2: #0891b2;
+	--m-accent-solid: #2563eb;
 	--m-accent-soft: rgba(37, 99, 235, 0.10);
 	--m-accent-ring: rgba(37, 99, 235, 0.30);
 	--m-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px -14px rgba(15, 23, 42, 0.18);
@@ -166,7 +168,10 @@ hr {
 	background: var(--m-border-strong);
 }
 
-/* ---------- Top bar ---------- */
+/* ---------- Top bar ----------
+ * Customize > Appearance colours are injected later as plain rules with these same selectors,
+ * so nothing here that they set uses !important: a saved colour always wins over the theme.
+ */
 .navbar,
 .navbar-default {
 	background: transparent;
@@ -174,7 +179,7 @@ hr {
 }
 
 .navbar-header {
-	background: color-mix(in srgb, var(--m-shell) 82%, transparent) !important;
+	background: color-mix(in srgb, var(--m-shell) 82%, transparent);
 	-webkit-backdrop-filter: saturate(140%) blur(14px);
 	backdrop-filter: saturate(140%) blur(14px);
 	border-bottom: 1px solid var(--m-border);
@@ -184,21 +189,22 @@ hr {
 .logo,
 .logo b,
 #main-logo {
-	color: var(--m-text) !important;
+	color: var(--m-text);
 	font-weight: 650;
 	letter-spacing: -0.01em;
 	text-transform: none;
 }
 
-.navbar-top-links > li > a,
-.navbar-top-links > li > a i,
-.logo i {
-	color: var(--m-text-2) !important;
-}
-
 .navbar-top-links > li > a {
+	color: var(--m-text-2);
 	border-radius: var(--m-radius-sm);
 	transition: background 0.15s var(--m-ease), color 0.15s var(--m-ease);
+}
+
+/* Icons follow the link colour, so Nav Bar Text Color applies to them too */
+.navbar-top-links > li > a i,
+.logo i {
+	color: inherit;
 }
 
 .navbar-top-links > li > a:hover,
@@ -206,12 +212,7 @@ hr {
 .nav .open > a,
 .nav .open > a:focus,
 .nav .open > a:hover {
-	background: var(--m-hover) !important;
-	color: var(--m-text) !important;
-}
-
-.navbar-top-links > li > a:hover i {
-	color: var(--m-text) !important;
+	background: var(--m-hover);
 }
 
 .navbar-top-links .profile-pic img,
@@ -219,11 +220,11 @@ hr {
 	box-shadow: 0 0 0 2px var(--m-border-strong);
 }
 
-/* ---------- Sidebar ---------- */
+/* ---------- Sidebar (same rule as the top bar: saved Side Bar colours win) ---------- */
 .sidebar,
 .sidebar .sidebar-head {
-	background: var(--m-shell) !important;
-	box-shadow: none !important;
+	background: var(--m-shell);
+	box-shadow: none;
 	border-right: 1px solid var(--m-border);
 }
 
@@ -231,61 +232,68 @@ hr {
 	border-bottom: 1px solid var(--m-border);
 }
 
-.sidebar .sidebar-head h3,
-.sidebar .sidebar-head h3 i,
-.sidebar .sidebar-head .open-close i {
-	color: var(--m-text) !important;
+.sidebar .sidebar-head h3 {
+	color: var(--m-text);
 	font-weight: 600;
 }
 
-#side-menu > li > a,
-#side-menu ul > li > a {
-	color: var(--m-text-2) !important;
-	border-left: 0 !important;
-	border-radius: 10px;
-	margin: 2px 8px;
+.sidebar .sidebar-head h3 i {
+	color: inherit;
+}
+
+#side-menu li a {
+	color: var(--m-text-2);
+	border-left: 0;
 	transition: background 0.15s var(--m-ease), color 0.15s var(--m-ease);
 }
 
-#side-menu > li > a i,
-#side-menu > li > a img {
+/* Links are 240px wide in an expanded 240px sidebar, so only the right side gets a gap;
+   the collapsed (60px) sidebar is unaffected. */
+#side-menu > li > a,
+#side-menu ul > li > a {
+	width: 232px;
+	margin: 2px 8px 2px 0;
+	border-radius: 0 10px 10px 0;
+}
+
+#side-menu li a i,
+#side-menu li a img {
+	color: inherit;
 	opacity: 0.85;
-	transition: opacity 0.15s var(--m-ease), transform 0.2s var(--m-ease);
+	transition: opacity 0.15s var(--m-ease);
 }
 
 #side-menu > li > a:hover,
 #side-menu > li > a:focus,
 #side-menu ul > li > a:hover,
 #side-menu ul > li > a:focus {
-	background: var(--m-hover) !important;
-	color: var(--m-text) !important;
+	background: var(--m-hover);
 }
 
-#side-menu > li > a:hover i,
-#side-menu > li > a:hover img {
+#side-menu li a:hover i,
+#side-menu li a:hover img,
+#side-menu li a.active i,
+#side-menu li a.active img {
 	opacity: 1;
 }
 
 /* Active tab: soft accent pill with a bright marker, instead of a grey inset bar */
 #side-menu > li > a.active,
 #side-menu > li > ul > li > a.active {
-	background: var(--m-accent-soft) !important;
-	color: var(--m-text) !important;
+	color: var(--m-text);
+	background: var(--m-accent-soft);
 	font-weight: 600;
-	box-shadow: inset 3px 0 0 0 var(--m-accent) !important;
+	box-shadow: inset 3px 0 0 0 var(--m-accent);
 }
 
-#side-menu > li > a.active i,
-#side-menu > li > a.active img,
-#side-menu > li > ul > li > a.active img {
-	opacity: 1;
-	color: var(--m-accent) !important;
-	text-shadow: none !important;
-	filter: none !important;
+#side-menu li a.active i,
+#side-menu li a.active img {
+	text-shadow: none;
+	filter: none;
 }
 
 #side-menu ul.nav-second-level {
-	background: transparent !important;
+	background: transparent;
 }
 
 #side-menu ul.nav-second-level > li > a {
@@ -310,7 +318,6 @@ hr {
 	margin: 8px 16px;
 	height: 1px;
 }
-
 /* ---------- Page header (breadcrumb row) ---------- */
 .bg-title {
 	background: transparent !important;
@@ -358,10 +365,6 @@ hr {
 	text-transform: none;
 	letter-spacing: -0.005em;
 	font-size: 15px;
-}
-
-.panel {
-	overflow: hidden;
 }
 
 .panel .panel-heading,
@@ -413,6 +416,8 @@ hr {
 
 .sttabs nav ul {
 	display: flex;
+	flex-flow: row nowrap;
+	justify-content: flex-start;
 	gap: 6px;
 	padding: 6px;
 	margin: 0 0 18px;
@@ -640,8 +645,8 @@ label,
 .btn-custom,
 .btn-info.disabled,
 .btn-primary.disabled {
-	background: var(--m-accent) !important;
-	border-color: var(--m-accent) !important;
+	background: var(--m-accent-solid) !important;
+	border-color: var(--m-accent-solid) !important;
 	color: var(--m-accent-text) !important;
 }
 
@@ -650,8 +655,8 @@ label,
 .btn-custom:hover,
 .btn-info:focus,
 .btn-primary:focus {
-	background: color-mix(in srgb, var(--m-accent) 86%, #ffffff) !important;
-	border-color: color-mix(in srgb, var(--m-accent) 86%, #ffffff) !important;
+	background: color-mix(in srgb, var(--m-accent-solid) 88%, #000000) !important;
+	border-color: color-mix(in srgb, var(--m-accent-solid) 88%, #000000) !important;
 	box-shadow: 0 6px 18px -8px var(--m-accent-ring);
 }
 
@@ -965,12 +970,19 @@ table.dataTable thead th {
 	background: var(--m-gradient) !important;
 }
 
-/* Organizr wraps whole settings pages in a .panel.bg-org; keep those as normal cards */
+/* Organizr wraps whole settings pages in a .panel.bg-org (and the form inside in another .bg-org);
+   keep those as normal cards */
 .panel.bg-org,
 .white-box.bg-org,
 .panel.bg-theme,
 .panel.bg-theme-dark {
 	background: var(--m-card) !important;
+}
+
+.panel-wrapper.bg-org,
+.panel-wrapper > .bg-org,
+.panel-heading.bg-org {
+	background: transparent !important;
 }
 
 .switchery {
