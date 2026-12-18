@@ -11,6 +11,9 @@
  * failed user action, like a duplicate media request, isn't reported as an outage. A few items
  * (HealthChecks with tags, the Sonarr queue) answer 200 with an empty list when the app is down;
  * those can't be told apart from "nothing to show" here, so they get no notice.
+ *
+ * The API only sends error details to admins (api/v2/routes/fork-homepage-errors.php), so other
+ * users see a generic message there too.
  */
 (function () {
 	'use strict';
@@ -74,8 +77,11 @@
 		{ path: /^(plex|emby|jellyfin)\/playlists$/, widget: function (m) { return byId('homepageOrder' + m[1] + 'playlist'); } },
 		// With "combine downloaders" on, each one is a tab in the shared widget and its own div is
 		// empty. Standalone Sonarr/Radarr queues live in homepageOrderSonarrQueue/RadarrQueue.
+		// JDownloader and uTorrent answer 200 without queue content when they can't reach the app.
 		{ path: new RegExp('^(' + DOWNLOADERS + ')\\/queue$'), downloader: true, widget: function (m) {
 			return byId('combined-' + m[1]) || byId('homepageOrder' + m[1] + 'Queue') || byId('homepageOrder' + m[1]);
+		}, failedWith200: function (m, response) {
+			return (m[1] === 'jdownloader' || m[1] === 'utorrent') && !(response && response.data && response.data.content);
 		} }
 	];
 
@@ -95,11 +101,15 @@
 					return null;
 				}
 				var widget = ROUTES[i].widget(match);
+				var route = ROUTES[i];
 				return widget ? {
 					key: path,
 					widget: widget,
-					name: ROUTES[i].name || NAMES[match[1]] || match[1],
-					badge: ROUTES[i].downloader ? byId('count-' + match[1]) : null
+					name: route.name || NAMES[match[1]] || match[1],
+					badge: route.downloader ? byId('count-' + match[1]) : null,
+					failedWith200: route.failedWith200 ? function (response) {
+						return route.failedWith200(match, response);
+					} : null
 				} : null;
 			}
 		}
@@ -144,6 +154,10 @@
 				}).join('; ');
 			}
 		} catch (e) {}
+		// jQuery also reports a 2xx it couldn't parse (e.g. a PHP warning printed before the JSON)
+		if (!message && xhr.status >= 200 && xhr.status < 300) {
+			message = 'Organizr sent a response the page could not read (HTTP ' + xhr.status + '). Check the Organizr log.';
+		}
 		if (!message && xhr.status) {
 			message = 'HTTP ' + xhr.status + (xhr.statusText ? ' ' + xhr.statusText : '');
 		}
@@ -178,7 +192,8 @@
 			delete notice.dataset.signature;
 			return;
 		}
-		var title = "Can't reach " + name + ' right now.';
+		// Not "can't reach": the app may have answered with an error (bad login, wrong API key)
+		var title = "Couldn't load " + name + ' right now.';
 		var details = isAdmin() ? keys.map(function (key) {
 			return failed[key];
 		}).filter(function (text, i, all) {
@@ -204,18 +219,31 @@
 	}
 
 	// A combined downloader's tab badge shows a spinner or the last count; after a failed load
-	// neither is true, so show that it's unavailable. The normal render puts the count back once
-	// the request works.
-	function markBadge(badge) {
+	// neither is true, so show that it's unavailable. On an inactive tab this is the only cue, so
+	// it carries the app name as text for screen readers. The normal render puts the count back
+	// once the request works.
+	function markBadge(badge, name) {
 		if (badge && !badge.querySelector('.fork-badge-unavailable')) {
-			badge.innerHTML = '<i class="mdi mdi-alert-circle-outline fork-badge-unavailable" title="Unavailable" aria-label="Unavailable"></i>';
+			badge.innerHTML = '<i class="mdi mdi-alert-circle-outline fork-badge-unavailable" title="Unavailable" aria-hidden="true"></i><span class="sr-only"></span>';
+			badge.querySelector('.sr-only').textContent = name + ' unavailable';
 		}
 	}
+
+	function fail(route, message) {
+		failures(route.widget)[route.key] = message;
+		update(route.widget, route.name);
+		markBadge(route.badge, route.name);
+	}
+
+	// Organizr aborts a request when it starts the same one again. If it had already been waiting
+	// this long, the app is too slow to ever answer before the next poll, so report that.
+	var SLOW_MS = 8000;
 
 	$(document).ajaxSend(function (event, xhr, settings) {
 		if (loading) {
 			settings.forkWidgetLoad = true;
 		}
+		settings.forkSentAt = Date.now();
 		var route = findRoute(settings);
 		if (route) {
 			liveRegion(route.widget);
@@ -223,21 +251,30 @@
 	});
 
 	$(document).ajaxError(function (event, xhr, settings) {
-		// Organizr aborts a call when it starts the same one again; that isn't a failure
-		if (xhr.statusText === 'abort') {
+		var route = findRoute(settings);
+		if (!route) {
 			return;
 		}
-		var route = findRoute(settings);
-		if (route) {
-			failures(route.widget)[route.key] = errorText(xhr);
-			update(route.widget, route.name);
-			markBadge(route.badge);
+		if (xhr.statusText === 'abort') {
+			var waited = Date.now() - (settings.forkSentAt || Date.now());
+			if (waited >= SLOW_MS) {
+				fail(route, 'No answer after ' + Math.round(waited / 1000) + ' seconds; the request was replaced by the next refresh.');
+			}
+			return;
 		}
+		fail(route, errorText(xhr));
 	});
 
 	$(document).ajaxSuccess(function (event, xhr, settings) {
 		var route = findRoute(settings);
-		if (route && failures(route.widget)[route.key] !== undefined) {
+		if (!route) {
+			return;
+		}
+		if (route.failedWith200 && route.failedWith200((xhr.responseJSON || {}).response)) {
+			fail(route, route.name + ' did not return its queue. Check its address and login.');
+			return;
+		}
+		if (failures(route.widget)[route.key] !== undefined) {
 			delete failures(route.widget)[route.key];
 			update(route.widget, route.name);
 		}
