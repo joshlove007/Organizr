@@ -5,6 +5,9 @@
  * type a few letters to jump to any tab or settings page. Arrow keys move, Enter
  * opens, Ctrl+Enter opens a tab in a new window, Esc closes. With nothing typed it
  * lists the places you opened most recently.
+ *
+ * Admins can also search individual settings by name or help text ("auto redirect",
+ * "remember me"); picking one opens its page and section and highlights the field.
  */
 (function () {
 	'use strict';
@@ -40,6 +43,17 @@
 	];
 
 	var root, input, list, items = [], results = [], selected = 0, lastFocus = null;
+
+	// Settings pages whose individual fields are searchable (admins only). Each API answers with
+	// { section: [ { label, name, help, ... } ] }, and each section is a side-nav entry on the page.
+	var FIELD_SOURCES = [
+		{ api: 'api/v2/settings/main', page: 'System Settings › Main', main: '#settings-main-system-settings', sub: '#settings-settings-main' },
+		{ api: 'api/v2/settings/signin', page: 'System Settings › Sign-in', main: '#settings-main-system-settings', sub: '#settings-settings-signin' },
+		{ api: 'api/v2/settings/sso', page: 'System Settings › App SSO', main: '#settings-main-system-settings', sub: '#settings-settings-sso' },
+		{ api: 'api/v2/settings/appearance', page: 'Customize › Appearance', main: '#settings-main-customize', sub: '#settings-customize-appearance' }
+	];
+	var fieldItems = null;
+	var fieldsLoading = false;
 
 	function escapeHtml(text) {
 		return String(text).replace(/[&<>"']/g, function (c) {
@@ -108,8 +122,87 @@
 					search: ('settings ' + page[0] + ' ' + page[1] + ' ' + page[4]).toLowerCase()
 				});
 			});
+			if (fieldItems) {
+					built = built.concat(fieldItems);
+			}
 		}
 		return built;
+	}
+
+	function plainText(html) {
+		var div = document.createElement('div');
+		div.innerHTML = html || '';
+		return (div.textContent || '').replace(/\s+/g, ' ').trim();
+	}
+
+	function fieldsFrom(source, data, tabId) {
+		var found = [];
+		var seen = {};
+		var walk = function (section, entries) {
+			(Array.isArray(entries) ? entries : []).forEach(function (entry) {
+					if (Array.isArray(entry)) {
+						walk(section, entry);
+						return;
+					}
+					if (!entry || typeof entry !== 'object' || entry.type === 'html' || entry.type === 'blank') {
+						return;
+					}
+					var label = plainText(entry.label);
+					var key = 'field:' + source.sub + ':' + (entry.name || section + ':' + label);
+					if (!label || seen[key]) {
+						return;
+					}
+					seen[key] = true;
+					found.push({
+						key: key,
+						kind: 'field',
+						tabId: tabId,
+						main: source.main,
+						sub: source.sub,
+						section: section,
+						fieldName: entry.name || '',
+						fieldLabel: label,
+						title: label,
+						subtitle: source.page + ' › ' + section,
+						icon: '<i class="ti-pencil-alt"></i>',
+						search: (label + ' ' + section + ' ' + source.page + ' ' + plainText(entry.help)).toLowerCase()
+					});
+			});
+		};
+		Object.keys(data || {}).forEach(function (section) {
+			walk(section, data[section]);
+		});
+		return found;
+	}
+
+	// Fetched once, the first time an admin opens the switcher
+	function loadFields() {
+		var settings = settingsTab();
+		if (fieldItems || fieldsLoading || !settings || !(activeInfo.user && Number(activeInfo.user.groupID) <= 1)) {
+			return;
+		}
+		fieldsLoading = true;
+		var collected = [];
+		var pending = FIELD_SOURCES.length;
+		FIELD_SOURCES.forEach(function (source) {
+			$.ajax({ url: source.api, method: 'GET', headers: { Token: activeInfo.token, formKey: local('g', 'formKey') } })
+					.done(function (data) {
+						collected = collected.concat(fieldsFrom(source, data && data.response && data.response.data, settings.id));
+					})
+					.always(function () {
+						if (--pending > 0) {
+							return;
+						}
+						fieldItems = collected;
+						fieldsLoading = false;
+						if (root && !root.hidden) {
+							items = buildItems();
+							if (input.value) {
+								render();
+							}
+						}
+					});
+		});
 	}
 
 	// Higher is better. Every typed word must match; whole-word and start-of-title matches rank first.
@@ -211,7 +304,7 @@
 				'<span class="qs-icon">' + item.icon + '</span>' +
 				'<span class="qs-text"><span class="qs-title">' + escapeHtml(item.title) + '</span>' +
 				(item.subtitle ? '<span class="qs-subtitle">' + escapeHtml(item.subtitle) + '</span>' : '') + '</span>' +
-				'<span class="qs-kind">' + (item.kind === 'tab' ? 'Tab' : 'Settings') + '</span></li>';
+				'<span class="qs-kind">' + (item.kind === 'tab' ? 'Tab' : item.kind === 'field' ? 'Setting' : 'Settings') + '</span></li>';
 		}).join('');
 		input.setAttribute('aria-activedescendant', 'qs-option-' + selected);
 		var current = list.querySelector('.qs-selected');
@@ -237,23 +330,79 @@
 	// A newer pick (or reopening the switcher) cancels any wait still pending from an older one.
 	var navToken = 0;
 
-	function clickWhenReady(scope, selector, token, done) {
+	function whenReady(find, token, done) {
 		var tries = 0;
 		(function attempt() {
 			if (token !== navToken) {
 				return;
 			}
-			var container = document.querySelector(scope);
-			var link = container && container.querySelector('a[href="' + selector + '"]');
-			if (link) {
-				link.click();
-				if (done) {
-					done();
-				}
+			var found = find();
+			if (found) {
+				done(found);
 			} else if (tries++ < 80) {
 				setTimeout(attempt, 100);
 			}
 		})();
+	}
+
+	function clickWhenReady(scope, selector, token, done) {
+		whenReady(function () {
+			var container = document.querySelector(scope);
+			return container && container.querySelector('a[href="' + selector + '"]');
+		}, token, function (link) {
+			link.click();
+			if (done) {
+				done();
+			}
+		});
+	}
+
+	// Open the field's side-nav section on its page, then bring the field into view and flash it
+	function revealField(scope, item, token) {
+		var pageId = item.sub.slice(1);
+		whenReady(function () {
+			var page = document.querySelector(scope + ' #' + pageId);
+			var links = page ? page.querySelectorAll('.tabs-vertical a') : [];
+			for (var i = 0; i < links.length; i++) {
+				if (links[i].textContent.replace(/\s+/g, ' ').trim() === item.section) {
+					return links[i];
+				}
+			}
+			return null;
+		}, token, function (link) {
+			link.click();
+			var pageEl = document.querySelector(scope + ' #' + pageId);
+			var paneId = (link.getAttribute('href') || '').slice(1);
+			// Organizr's pane ids can start with a digit, so escape them for querySelector
+			var pane = pageEl && paneId ? pageEl.querySelector('#' + CSS.escape(paneId)) : null;
+			whenReady(function () {
+				if (!pane) {
+					return null;
+				}
+				if (item.fieldName) {
+					var named = pane.querySelector('[name="' + item.fieldName.replace(/"/g, '\\"') + '"]');
+					if (named) {
+						return named;
+					}
+				}
+				var labels = pane.querySelectorAll('label, .control-label');
+				for (var i = 0; i < labels.length; i++) {
+					if (labels[i].textContent.replace(/\s+/g, ' ').trim() === item.fieldLabel) {
+						return labels[i];
+					}
+				}
+				return null;
+			}, token, function (field) {
+				var group = field.closest('.form-group') || field;
+				group.scrollIntoView({ block: 'center', behavior: 'smooth' });
+				group.classList.remove('qs-flash');
+				void group.offsetWidth;
+				group.classList.add('qs-flash');
+				if (field.matches('input:not([type="hidden"]):not([type="checkbox"]), select, textarea') && field.offsetParent) {
+					field.focus({ preventScroll: true });
+				}
+			});
+		});
 	}
 
 	function open(item, newWindow) {
@@ -271,7 +420,9 @@
 		var scope = '#internal-' + item.tabId;
 		clickWhenReady(scope, item.main, token, function () {
 			if (item.sub) {
-				clickWhenReady(scope, item.sub, token);
+				clickWhenReady(scope, item.sub, token, item.kind === 'field' ? function () {
+					revealField(scope, item, token);
+				} : null);
 			}
 		});
 	}
@@ -284,7 +435,7 @@
 			'<div class="qs-backdrop"></div>' +
 			'<div class="qs-panel" role="dialog" aria-modal="true" aria-label="Quick switcher">' +
 			'<div class="qs-search"><i class="ti-search"></i>' +
-			'<input type="text" class="qs-input" placeholder="Jump to a tab or setting..." autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list">' +
+			'<input type="text" class="qs-input" placeholder="Jump to a tab, page or setting..." autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list">' +
 			'<kbd>Esc</kbd></div>' +
 			'<ul class="qs-list" id="qs-list" role="listbox"></ul>' +
 			'<div class="qs-footer"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> new window</span></div>' +
@@ -358,6 +509,7 @@
 			build();
 		}
 		items = buildItems();
+		loadFields();
 		navToken++;
 		lastFocus = document.activeElement;
 		input.value = '';
@@ -411,5 +563,17 @@
 	});
 
 	addTopBarButton();
+	// Build the settings index in the background so the first search already finds fields. Organizr
+	// fills activeInfo after its own API calls, so wait for that first.
+	window.addEventListener('load', function () {
+		var tries = 0;
+		(function preload() {
+			if (window.activeInfo && activeInfo.tabs && activeInfo.user) {
+				loadFields();
+			} else if (tries++ < 30) {
+				setTimeout(preload, 2000);
+			}
+		})();
+	});
 	window.forkQuickSwitcher = { open: show, close: close };
 })();

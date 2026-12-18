@@ -180,3 +180,29 @@
 		display: none;
 	}
 }
+
+/* A setting picked from the switcher flashes so it's easy to spot */
+.qs-flash {
+	border-radius: 12px;
+	animation: qs-flash 2s ease-out;
+}
+
+@keyframes qs-flash {
+	0%,
+	35% {
+		background: color-mix(in srgb, var(--m-accent, #4c8dff) 14%, transparent);
+		box-shadow: 0 0 0 6px color-mix(in srgb, var(--m-accent, #4c8dff) 14%, transparent), 0 0 0 7px color-mix(in srgb, var(--m-accent, #4c8dff) 45%, transparent);
+	}
+
+	100% {
+		background: transparent;
+		box-shadow: 0 0 0 6px transparent, 0 0 0 7px transparent;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.qs-flash {
+		animation: none;
+		box-shadow: 0 0 0 2px var(--m-accent, #4c8dff);
+	}
+}
