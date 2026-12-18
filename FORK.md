@@ -23,3 +23,4 @@ This is [joshlove007/Organizr](https://github.com/joshlove007/Organizr), a fork 
 | Update source pointed at this fork; Docker image `joshlove007/organizr` | `api/functions/update-functions.php`, `docker/`, `scripts/` | |
 | Repo tooling: CI, owner-approval check, upstream sync, Dependabot, security policy | `.github/`, `SECURITY.md` | |
 | Popups stay open when a text selection drag ends outside them | `js/fork/modal-drag-guard.js` | |
+| Homepage widgets that can't load show a notice (admins also see the error and where to fix it) instead of sitting empty | `js/fork/homepage-widget-errors.js`, `css/fork/homepage-widget-errors.css` | Hooks jQuery's global ajaxError/ajaxSuccess for `api/v2/homepage/*` calls |
