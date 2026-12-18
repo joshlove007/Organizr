@@ -1,4 +1,5 @@
-/* Fork: filter boxes for long settings lists (Tab Editor > Tabs, Tab Editor > Homepage Items). */
+/* Fork: filter boxes for long settings lists (Tab Editor > Tabs, Tab Editor > Homepage Items,
+ * Image Manager). */
 (function () {
 	'use strict';
 
@@ -47,6 +48,38 @@
 				return card.closest('[class*="col-"]') || card;
 			},
 			placeholder: 'Filter homepage items'
+		},
+		{
+			api: /api\/v2\/image(\?|$)/,
+			container: '#gallery-content-center',
+			anchor: function (list) {
+				return list.closest('#gallery-content') || list;
+			},
+			items: function (list) {
+				return Array.prototype.slice.call(list.querySelectorAll('a.imageManagerItem'));
+			},
+			text: function (link) {
+				return link.getAttribute('data-image-name-ext') + ' ' + link.getAttribute('data-image-path');
+			},
+			// Isotope positions the images absolutely, so filter through Isotope instead of hiding them
+			toggle: function (link, match) {
+				var image = link.querySelector('img');
+				if (image) {
+					image.classList.toggle('fork-list-hidden', !match);
+				}
+				// Isotope only shrinks filtered items, so also take their links out of keyboard and
+				// screen-reader navigation
+				link.hidden = !match;
+			},
+			after: function (list) {
+				var $list = window.jQuery ? jQuery(list) : null;
+				if ($list && $list.data('isotope')) {
+					// Isotope 1.5 keeps the items it saw first; upstream rebuilds the images in place after
+					// an upload or delete, so reload them before filtering
+					$list.isotope('reloadItems').isotope({ filter: ':not(.fork-list-hidden)' });
+				}
+			},
+			placeholder: 'Filter images by name'
 		}
 	];
 
@@ -63,11 +96,18 @@
 			var match = words.every(function (word) {
 				return haystack.indexOf(word) !== -1;
 			});
-			config.hide(item).style.display = match ? '' : 'none';
+			if (config.toggle) {
+				config.toggle(item, match);
+			} else {
+				config.hide(item).style.display = match ? '' : 'none';
+			}
 			if (match) {
 				shown++;
 			}
 		});
+		if (config.after) {
+			config.after(list);
+		}
 		var box = list.forkFilterBox;
 		// Dragging rows while some are hidden could drop a tab between rows the user can't see
 		list.classList.toggle('fork-list-filtering', words.length > 0);
