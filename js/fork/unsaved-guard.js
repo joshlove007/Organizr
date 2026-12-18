@@ -1,8 +1,7 @@
 /* Fork: ask before throwing away unsaved settings edits.
  *
- * Organizr marks a settings form as edited by showing its "#<form id>-save" button (custom.js
- * '.addFormTick :input' handler) and hides it again after saving (submitSettingsForm). Three things
- * used to discard those edits without a word:
+ * Settings forms (.addFormTick) are saved with submitSettingsForm. Three things used to discard
+ * edits that hadn't been saved yet, without a word:
  *   - closing the full-screen homepage item editor (button or Esc),
  *   - opening a settings page again, which reloads it through loadSettingsPage2,
  *   - reloading or leaving Organizr.
@@ -12,36 +11,60 @@
 
 	var bypass = false;
 	var asking = false;
+	var swallowEscapeUp = false;
 
-	// Upstream shows the save button on any keydown in a field (Tab, Ctrl, arrows...), so also require a
-	// real input/change event since the last save. jQuery's delegated handler sees both native events
-	// and jQuery-triggered ones (select2, the code editors).
+	// Each form counts its real edits (input/change events; upstream's Save button also appears for
+	// keys like Tab or Ctrl, so it isn't used). jQuery's delegated handler sees native events and
+	// jQuery-triggered ones (select2, the code editors).
+	function editCount(form) {
+		return Number(form.getAttribute('data-fork-edits')) || 0;
+	}
+
+	function savedCount(form) {
+		return Number(form.getAttribute('data-fork-saved')) || 0;
+	}
+
 	$(document).on('input change', '.addFormTick :input', function () {
 		var form = this.form || $(this).closest('form')[0];
 		if (form) {
-			form.setAttribute('data-fork-edited', '1');
+			form.setAttribute('data-fork-edits', String(editCount(form) + 1));
 		}
 	});
 
-	// After a save, upstream hides the form's save button; forget earlier edits on those forms
-	$(document).ajaxSuccess(function (event, xhr, settings) {
-		if (!/api\/v2\/config(\?|$)/.test((settings && settings.url) || '')) {
-			return;
-		}
-		document.querySelectorAll('form.addFormTick[data-fork-edited]').forEach(function (form) {
-			var id = form.getAttribute('id');
-			var save = id ? document.getElementById(id + '-save') : null;
-			if (!save || save.classList.contains('hidden')) {
-				form.removeAttribute('data-fork-edited');
+	// A save only counts once the server accepts it: upstream hides the Save button as soon as the
+	// request is sent and leaves it hidden if the request fails. Remember which edit count each save
+	// request carried and mark it saved on success; edits made after sending stay unsaved.
+	var sending = null;
+	if (typeof window.submitSettingsForm === 'function') {
+		var submitSettingsForm = window.submitSettingsForm;
+		window.submitSettingsForm = function (formId) {
+			var form = typeof formId === 'string' ? document.getElementById(formId) : null;
+			sending = form ? { form: form, edits: editCount(form) } : null;
+			try {
+				return submitSettingsForm.apply(this, arguments);
+			} finally {
+				sending = null;
 			}
-		});
+		};
+	}
+
+	$(document).ajaxSend(function (event, xhr, settings) {
+		if (sending && /api\/v2\/config(\?|$)/.test((settings && settings.url) || '')) {
+			xhr.forkSave = sending;
+			sending = null;
+		}
 	});
 
-	// getAttribute('id'), not .id: a form with an input named "id" returns that input from .id
+	$(document).ajaxSuccess(function (event, xhr) {
+		var save = xhr && xhr.forkSave;
+		var result = xhr && xhr.responseJSON && xhr.responseJSON.response ? xhr.responseJSON.response.result : '';
+		if (save && result !== 'error' && save.edits > savedCount(save.form)) {
+			save.form.setAttribute('data-fork-saved', String(save.edits));
+		}
+	});
+
 	function isDirty(form) {
-		var id = form && form.getAttribute('id');
-		var save = id ? document.getElementById(id + '-save') : null;
-		return !!save && !save.classList.contains('hidden') && form.hasAttribute('data-fork-edited');
+		return !!form && editCount(form) > savedCount(form);
 	}
 
 	function hasDirtyForm(root) {
@@ -149,6 +172,9 @@
 		}
 		e.preventDefault();
 		e.stopPropagation();
+		// SweetAlert cancels on Escape keyup, so the release of this same key would answer the
+		// question straight away; let the next Escape press do that instead
+		swallowEscapeUp = true;
 		confirmDiscard(function () {
 			replay(function () {
 				if (window.Custombox && Custombox.modal) {
@@ -156,6 +182,13 @@
 				}
 			});
 		});
+	}, true);
+
+	window.addEventListener('keyup', function (e) {
+		if (swallowEscapeUp && e.key === 'Escape') {
+			swallowEscapeUp = false;
+			e.stopPropagation();
+		}
 	}, true);
 
 	window.addEventListener('beforeunload', function (e) {
