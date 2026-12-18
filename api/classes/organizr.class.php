@@ -2385,7 +2385,7 @@ class Organizr
 		}
 	}
 
-	public function getSettingsMain()
+	public function getSettingsMain($includeSignIn = false)
 	{
 		$certificateStatus = $this->hasCustomCert() ? '<span lang="en">Custom Certificate Loaded</span><br />Located at <span>' . $this->getCustomCert() . '</span>' : '<span lang="en">Custom Certificate not found - please upload below</span>';
 		$settings = [
@@ -2583,30 +2583,29 @@ class Organizr
 			$settings = array_merge($settings, $database);
 		}
 		ksort($settings);
-		return $settings;
+		return $includeSignIn ? $settings : $this->withoutSignInSections($settings);
 	}
 
-	public function getSettingsSSO()
+	public function getSettingsSSO($includeSignIn = false)
 	{
-		return [
-			'FYI' => [
+		$settings = [
+			'Start Here' => [
 				$this->settingsOption('html', '', ['override' => 12,
 						'html' => '
 						<div class="row">
 							<div class="col-lg-12">
 								<div class="panel panel-primary">
-									<div class="panel-heading"><span lang="en">Please Read First</span></div>
+									<div class="panel-heading"><span lang="en">What App SSO does</span></div>
 									<div class="panel-wrapper collapse in" aria-expanded="true">
 										<div class="panel-body">
-											<span lang="en">Using multiple SSO application will cause your Cookie Header item to increase.  If you haven\'t increased it by now, please follow this guide</span>
-											<br/><br/>
+											<p lang="en">After someone signs in to Organizr, Organizr signs them in to these apps too, so opening their tabs doesn\'t ask for another password. Each app\'s tab has its own Enable switch.</p>
+											<p lang="en">This page does not let people sign in to Organizr with these apps. To choose how people sign in to Organizr (passwords, LDAP / Active Directory, Plex, or a "Sign in with..." button such as Microsoft Entra ID), use Sign-in on the sub-menu above.</p>
+											<p lang="en">Each app you enable adds to the login cookie. If sign-ins start failing with a "request header too large" error, raise your web server\'s header size:</p>
 											<div class="row">
 												<div class="col-lg-2 col-sm-4 col-xs-12">
 													<a href="https://docs.organizr.app/help/faq/organizr-login-error" target="_blank" class="btn btn-block btn-primary text-white" lang="en">Cookie Header Guide</a>
 												</div>
 											</div>
-											<br/>
-											<span lang="en">This is not the same as database authentication - i.e. Plex Authentication | Emby Authentication | FTP Authentication<br/>Click Main on the sub-menu above.</span>
 										</div>
 									</div>
 								</div>
@@ -2633,7 +2632,7 @@ class Organizr
 			'Seerr / Overseerr' => [
 				$this->settingsOption('url', 'overseerrURL', ['help' => 'Address Organizr uses to reach Seerr/Overseerr. Seerr on its own subdomain works because the session cookie is set on the parent domain.']),
 				$this->settingsOption('token', 'overseerrToken'),
-				$this->settingsOption('select', 'overseerrAuthType', ['label' => 'Sign-in Method', 'help' => 'Auto-detect asks Seerr which media server it uses. Jellyfin/Emby signs in with the Organizr username and password, and uses Jellyfin Quick Connect for OIDC logins (needs the Jellyfin API key under SSO > Jellyfin).', 'options' => [
+				$this->settingsOption('select', 'overseerrAuthType', ['label' => 'Sign-in Method', 'help' => 'Auto-detect asks Seerr which media server it uses. Jellyfin/Emby signs in with the Organizr username and password, and uses Jellyfin Quick Connect for OIDC logins (needs the Jellyfin API key under App SSO > Jellyfin).', 'options' => [
 					['name' => 'Auto-detect', 'value' => 'auto'],
 					['name' => 'Local / Plex (email + password)', 'value' => 'local'],
 					['name' => 'Jellyfin / Emby (username + password, Quick Connect for OIDC)', 'value' => 'jellyfin'],
@@ -2708,7 +2707,7 @@ class Organizr
 				$this->settingsOption('password', 'oidcEntraClientSecret', ['label' => 'Client Secret', 'help' => 'Use the secret Value, not the Secret ID']),
 				$this->settingsOption('input', 'oidcEntraClientSecretExpires', ['label' => 'Client Secret Expires', 'placeholder' => 'YYYY-MM-DD', 'help' => 'Admins get a warning 30 days before this date. Secret rotation scripts can keep it up to date.']),
 				$this->settingsOption('input', 'oidcEntraScopes', ['label' => 'Scopes', 'placeholder' => 'openid,profile,email,User.Read', 'help' => 'User.Read lets Organizr use your Microsoft profile photo']),
-				$this->settingsOption('input', 'oidcEntraGroupClaim', ['label' => 'Group Claim Override', 'placeholder' => 'groups', 'help' => 'Entra sends group object IDs unless Token configuration emits sAMAccountName or cloud display names. Map those values in OIDC Global > Group Mappings. Set this to "roles" to use App Roles instead.']),
+				$this->settingsOption('input', 'oidcEntraGroupClaim', ['label' => 'Group Claim Override', 'placeholder' => 'groups', 'help' => 'Entra sends group object IDs unless Token configuration emits sAMAccountName or cloud display names. Map those values under Sign-in > Single Sign-On > Default Group Mappings. Set this to "roles" to use App Roles instead.']),
 				$this->settingsOption('url', 'oidcEntraDiscoveryUrl', ['label' => 'Discovery URL Override', 'placeholder' => 'https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration', 'help' => 'Leave empty to build it from the tenant ID']),
 				$this->settingsOption('html', 'Entra Redirect URI', ['label' => 'Redirect URI', 'html' => '<span lang="en">Add this as a Web redirect URI on the app registration:</span><br/><code>' . htmlspecialchars($this->getOIDCRedirectUri('entra')) . '</code>']),
 				...$this->oidcProviderGroupSettings('oidcEntra'),
@@ -2772,6 +2771,85 @@ class Organizr
 				$this->settingsOption('button', 'testOIDCZitadel', ['label' => 'Test Connection', 'icon' => 'fa fa-plug', 'text' => 'Test', 'attr' => 'onclick="testOIDCConnection(\'zitadel\')"']),
 			],
 		];
+		return $includeSignIn ? $settings : $this->withoutSignInSections($settings);
+	}
+
+	/**
+	 * Fork: sections about signing in to Organizr, shown on System Settings > Sign-in instead of Main
+	 * and SSO (which is now App SSO: signing people in to other apps). Only where they are shown
+	 * changes; the config keys stay the same. Section name on Main/SSO => name on Sign-in.
+	 */
+	private const SIGN_IN_SECTIONS = [
+		'Authentication' => 'Passwords',
+		'OIDC Global' => 'Single Sign-On',
+		'Login' => 'Login Options',
+		'Auth Proxy' => 'Auth Proxy',
+	];
+
+	public function isSignInSettingsSection($name)
+	{
+		return isset(self::SIGN_IN_SECTIONS[$name]) || str_starts_with($name, 'OIDC: ');
+	}
+
+	public function withoutSignInSections($settings)
+	{
+		return array_filter($settings, function ($name) {
+			return !$this->isSignInSettingsSection($name);
+		}, ARRAY_FILTER_USE_KEY);
+	}
+
+	public function getSettingsSignIn()
+	{
+		$moved = array_filter($this->getSettingsMain(true) + $this->getSettingsSSO(true), function ($name) {
+			return $this->isSignInSettingsSection($name);
+		}, ARRAY_FILTER_USE_KEY);
+		$settings = [
+			'Start Here' => [
+				$this->settingsOption('html', '', ['override' => 12, 'html' => '
+					<div class="row">
+						<div class="col-lg-12">
+							<div class="panel panel-primary">
+								<div class="panel-heading"><span lang="en">How people sign in to Organizr</span></div>
+								<div class="panel-wrapper collapse in" aria-expanded="true">
+									<div class="panel-body">
+										<p><strong lang="en">Passwords</strong> - <span lang="en">Organizr checks the username and password against its own accounts, a directory (LDAP / Active Directory) or a media server (Plex, Emby, Jellyfin).</span></p>
+										<p><strong lang="en">Single Sign-On</strong> - <span lang="en">adds a "Sign in with..." button for an identity provider such as Microsoft Entra ID, Synology, Authentik or Keycloak. Set the provider up on its own tab, enable it, and turn on OIDC under Single Sign-On.</span></p>
+										<p><strong lang="en">Login Options</strong> - <span lang="en">remember me, registration, password reset links and skipping the login on your local network.</span></p>
+										<p><strong lang="en">Auth Proxy</strong> - <span lang="en">trust a username header from a reverse proxy that already signed the user in.</span></p>
+										<p class="m-b-0"><span lang="en">To have Organizr sign people in to other apps (Plex, Jellyfin, Seerr...) after they sign in here, use App SSO on the sub-menu above.</span></p>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>'
+				]),
+			],
+		];
+		foreach (self::SIGN_IN_SECTIONS as $from => $to) {
+			if ($from === 'OIDC Global') {
+				$settings[$to] = $moved[$from] ?? [];
+				foreach ($moved as $name => $items) {
+					if (str_starts_with($name, 'OIDC: ')) {
+						$settings[substr($name, 6)] = $items;
+					}
+				}
+			} elseif (isset($moved[$from])) {
+				$settings[$to] = $moved[$from];
+			}
+		}
+		$authTypeHelp = 'Organizr DB: only accounts stored in Organizr. Backend Only: check passwords with the backend below. Organizr DB + Backend: try the backend first, then Organizr\'s own accounts.';
+		foreach ($settings['Passwords'] ?? [] as $key => $item) {
+			if (isset($item['attr'])) {
+				// The Plex token/machine buttons fill fields by form id
+				$settings['Passwords'][$key]['attr'] = str_replace('#settings-main-form', '#signin-form', $item['attr']);
+			}
+			if (($item['name'] ?? '') === 'authType') {
+				$settings['Passwords'][$key]['help'] = $authTypeHelp;
+			} elseif (($item['name'] ?? '') === 'authBackend') {
+				$settings['Passwords'][$key]['help'] = 'Where Organizr checks passwords besides its own accounts (used by the two Backend options above).';
+			}
+		}
+		return array_filter($settings);
 	}
 
 	/**
@@ -2780,12 +2858,12 @@ class Organizr
 	public function oidcProviderGroupSettings($prefix)
 	{
 		return [
-			$this->settingsOption('select', $prefix . 'UpdateGroupsOnLogin', ['label' => 'Update Groups on Login', 'help' => 'Overrides the OIDC Global setting for this provider', 'options' => [
-				['name' => 'Use OIDC Global setting', 'value' => 'global'],
+			$this->settingsOption('select', $prefix . 'UpdateGroupsOnLogin', ['label' => 'Update Groups on Login', 'help' => 'Overrides the setting on the Single Sign-On tab for this provider', 'options' => [
+				['name' => 'Use the Single Sign-On tab setting', 'value' => 'global'],
 				['name' => 'On', 'value' => 'on'],
 				['name' => 'Off', 'value' => 'off'],
 			]]),
-			$this->settingsOption('textbox', $prefix . 'GroupMappings', ['label' => 'Group Mappings (JSON)', 'placeholder' => '{"group-name": 0}', 'help' => 'Map this provider\'s groups to Organizr group IDs. Leave empty to use the OIDC Global mappings. Matching ignores case and DOMAIN\\ or @domain parts of group names; the groups a provider sends are listed in the log after each sign-in.']),
+			$this->settingsOption('textbox', $prefix . 'GroupMappings', ['label' => 'Group Mappings (JSON)', 'placeholder' => '{"group-name": 0}', 'help' => 'Map this provider\'s groups to Organizr group IDs. Leave empty to use the Default Group Mappings on the Single Sign-On tab. Matching ignores case and DOMAIN\\ or @domain parts of group names; the groups a provider sends are listed in the log after each sign-in.']),
 		];
 	}
 
@@ -2900,9 +2978,15 @@ class Organizr
 			],
 			[
 				'active' => false,
+				'api' => 'api/v2/page/settings_settings_signin',
+				'anchor' => 'settings-settings-signin-anchor',
+				'name' => 'Sign-in'
+			],
+			[
+				'active' => false,
 				'api' => 'api/v2/page/settings_settings_sso',
 				'anchor' => 'settings-settings-sso-anchor',
-				'name' => 'SSO'
+				'name' => 'App SSO'
 			],
 			[
 				'active' => false,
