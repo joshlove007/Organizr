@@ -388,15 +388,18 @@
 	function explainHidden(pageEl, group) {
 		var owner = group.querySelector('[class*="Auth"]');
 		var classes = owner ? ' ' + owner.className + ' ' : '';
-		var backend = /\s(plex|emby|jellyfin|ftp|ldap)Auth\s/.exec(classes);
+		var backends = (classes.match(/\s(plex|emby|jellyfin|ftp|ldap)Auth(?=\s)/g) || []).map(function (match) {
+			return AUTH_BACKENDS[match.trim().replace(/Auth$/, '')];
+		});
 		var authType = pageEl.querySelector('#authSelect');
 		var text = 'This setting is hidden by another option on this page.';
 		var target = null;
 		if (classes.indexOf(' switchAuth ') !== -1 && authType && authType.value === 'internal') {
 			text = 'This setting is only used with a sign-in backend. Set Authentication Type to "Organizr DB + Backend" or "Backend Only" to see it.';
 			target = authType;
-		} else if (backend) {
-			text = 'This setting is for the ' + AUTH_BACKENDS[backend[1]] + ' sign-in backend. Choose ' + AUTH_BACKENDS[backend[1]] + ' under Authentication Backend to see it.';
+		} else if (backends.length) {
+			var names = backends.join(' or ');
+			text = 'This setting is for the ' + names + ' sign-in backend. Choose ' + names + ' under Authentication Backend to see it.';
 			target = pageEl.querySelector('#authBackendSelect');
 		}
 		if (typeof messageSingle === 'function') {
