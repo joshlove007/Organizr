@@ -114,6 +114,7 @@ strings.json
 css/themes/*.css
 !css/themes/Organizr.css
 !css/themes/Blue.css
+!css/themes/Modern.css
 *sonflix*
 plugins/images/cache/*.jpg
 testdata*
