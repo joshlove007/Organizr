@@ -36,7 +36,7 @@ return [
 	'buttonTextHoverColor' => '',
 	'alternateHomepageHeaders' => false,
 	'lockScreen' => false,
-	'theme' => 'Organizr',
+	'theme' => 'Modern',
 	'style' => 'dark',
 	'plexURL' => '',
 	'plexTabURL' => '',

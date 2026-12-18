@@ -5,7 +5,7 @@ This is [joshlove007/Organizr](https://github.com/joshlove007/Organizr), a fork 
 ## Rules that keep upstream syncs easy
 
 1. **New UI work goes in new files, not upstream ones.**
-   - Styles: `css/fork/*.css` (always loaded) or `css/themes/*.css` (a selectable theme).
+   - Styles: `css/fork/*.css` (always loaded) or `css/themes/*.css` (a selectable theme; Organizr only offers themes listed in `defaultThemeInformation()` in `api/classes/organizr.class.php`, so a new theme also needs an entry there).
    - Scripts: `js/fork/*.js`.
    - `index.php` loads every file in `css/fork/` and `js/fork/` automatically (two one-line hooks marked by the `forkFile` loops), so adding a feature never means editing `index.php` again.
 2. **Edit upstream files only to fix real bugs or wire in a feature,** and keep those edits small and self-contained.
@@ -24,4 +24,7 @@ This is [joshlove007/Organizr](https://github.com/joshlove007/Organizr), a fork 
 | Repo tooling: CI, owner-approval check, upstream sync, Dependabot, security policy | `.github/`, `SECURITY.md` | |
 | Popups stay open when a text selection drag ends outside them | `js/fork/modal-drag-guard.js` | |
 | Homepage widgets that can't load show a notice (admins also see the error and where to fix it) instead of sitting empty; the API only sends homepage error details to admins | `js/fork/homepage-widget-errors.js`, `css/fork/homepage-widget-errors.css`, `api/v2/routes/fork-homepage-errors.php` | Hooks jQuery's global ajaxError/ajaxSuccess for the widgets' load requests; the route file adds a Slim middleware that rewrites failed `GET /homepage/*` responses for non-admins |
+| **Modern** theme, the fork's default (tokens for dark and light, sidebar, settings tabs, cards, forms, tables, popups, login) | `css/themes/Modern.css`, `defaultThemeInformation()` in `api/classes/organizr.class.php`, `'theme'` in `api/config/default.php` | Existing installs keep their theme until it's changed in Customize |
+| `html[data-org-style]` tells themes whether the Dark or Light style is active | `js/fork/style-detect.js` | |
+| Quick switcher: Ctrl+K / Cmd+K or the top-bar search button jumps to any tab or settings page | `js/fork/quick-switcher.js`, `css/fork/quick-switcher.css` | Keys typed inside an app's iframe stay in that app, so use the button there |
 | Settings split into **Sign-in** (how people sign in to Organizr: passwords/LDAP backends, OIDC providers, login options, auth proxy) and **App SSO** (signing people in to other apps). Config keys unchanged | `getSettingsSignIn()`, `SIGN_IN_SECTIONS` and the `$includeSignIn` flag on `getSettingsMain()`/`getSettingsSSO()` in `api/classes/organizr.class.php`; menu entry in `systemMenuLists()`; `api/pages/settings-settings-signin.php`; `api/v2/routes/fork-settings.php`; `js/fork/settings-signin.js`; pane in `api/pages/settings.php` | Upstream sections named Authentication, Login, Auth Proxy, OIDC Global and OIDC: * are shown on Sign-in |
