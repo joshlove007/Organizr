@@ -1361,7 +1361,13 @@ html[data-org-style="light"] .panel-heading .text-white {
 	display: flex !important;
 	align-items: center;
 	justify-content: center;
-	padding: 32px 20px;
+	/* light.css makes this position: relative on phones, which leaves it unsized and unscrollable */
+	position: fixed !important;
+	inset: 0;
+	width: auto !important;
+	height: auto !important;
+	/* Top padding keeps the card clear of the top bar, which sits above it */
+	padding: calc(var(--m-topbar-h) + 16px) 20px 32px;
 	overflow-y: auto;
 	background-size: cover !important;
 	background-position: center !important;
@@ -1429,8 +1435,7 @@ html[data-org-style="light"] .panel-heading .text-white {
 	color: var(--m-text);
 }
 
-.login-register #login-logo::after {
-	content: "Sign in to continue";
+.login-register #login-logo .login-subtitle {
 	display: block;
 	margin-top: 6px;
 	font-size: 13.5px;
@@ -1471,7 +1476,9 @@ html[data-org-style="light"] .panel-heading .text-white {
 	padding: 0 !important;
 }
 
-.login-register #loginform [class*="col-xs-"] {
+/* Only columns sitting directly in a form-group; the OAuth buttons' .row wrappers keep their
+   column padding to offset the row's negative margins */
+.login-register #loginform .form-group > [class*="col-xs-"] {
 	padding-left: 0;
 	padding-right: 0;
 }
@@ -1479,10 +1486,12 @@ html[data-org-style="light"] .panel-heading .text-white {
 @media (max-width: 767px) {
 	.login-register {
 		align-items: flex-start;
-		padding: 20px 12px;
+		padding: 56px 12px 20px;
 	}
 
 	.login-register .login-sidebar {
+		/* Vertical auto margins would still centre the card */
+		margin: 0 auto;
 		padding: 22px 18px 18px;
 		border-radius: 18px;
 	}

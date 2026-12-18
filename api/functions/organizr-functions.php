@@ -823,6 +823,8 @@ trait OrganizrFunctions
 		} else {
 			$html = '<img class="loginLogo" src="' . $this->config['loginLogo'] . '" alt="Home" />';
 		}
+		// Fork: subtitle for the Modern login card; hidden elsewhere by css/fork/login.css
+		$html .= '<span class="login-subtitle" lang="en">Sign in to continue</span>';
 		return '<a href="javascript:void(0)" class="text-center db ' . $showLogo . '" id="login-logo">' . $html . '</a>';
 	}
 
