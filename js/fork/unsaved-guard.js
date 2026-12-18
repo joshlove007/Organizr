@@ -25,8 +25,9 @@
 	}
 
 	$(document).on('input change', '.addFormTick :input', function () {
-		// Only fields that are saved count: Select2's search box, for one, is an unnamed textarea
-		if (!this.name || this.classList.contains('select2-search__field')) {
+		// Select2's search box is just a filter. Other unnamed fields don't get saved either, except
+		// Ace's input, which is how some code editors (Netdata's custom data) report typing.
+		if (this.classList.contains('select2-search__field') || (!this.name && !this.classList.contains('ace_text-input'))) {
 			return;
 		}
 		var form = this.form || $(this).closest('form')[0];
@@ -65,36 +66,32 @@
 		}
 	}
 
-	// Plugin settings popups keep their <form> but reload its fields from the server every time they
-	// open (custom.js '[id$=-settings-button]' handler). Once that reload succeeds the old edits are
-	// gone, so everything up to now counts as settled. Counts only ever go up, so a slow response from
-	// an earlier save can't mark newer edits as saved.
+	// Plugin settings popups keep their <form> but reload its fields from the server when they open,
+	// either through upstream (custom.js '[id$=-settings-button]' handler) or the plugin's own script
+	// (HealthChecks). Once the old fields have been replaced their edits are gone, so everything up to
+	// now counts as settled; a failed reload leaves the old fields, and their edits stay guarded.
+	// Counts only ever go up, so a slow response from an earlier save can't mark newer edits as saved.
 	var reloading = [];
 	$(document).on('click', '[id$=-settings-button]', function () {
 		var prefix = this.getAttribute('data-config-prefix');
-		var api = this.getAttribute('data-api');
-		if (this.getAttribute('data-bind') !== 'true' || !api || api === 'false' || !prefix || prefix === 'false') {
-			return;
-		}
-		var items = document.getElementById(prefix + '-settings-items');
+		var items = prefix && prefix !== 'false' ? document.getElementById(prefix + '-settings-items') : null;
 		var form = items ? items.closest('form') : null;
-		if (form) {
-			reloading.push({ api: api, form: form });
+		if (form && items.firstElementChild) {
+			reloading.push({ form: form, old: items.firstElementChild });
 		}
 	});
 
-	$(document).ajaxSuccess(function (event, xhr, settings) {
+	$(document).ajaxSuccess(function (event, xhr) {
 		var save = xhr && xhr.forkSave;
 		var result = xhr && xhr.responseJSON && xhr.responseJSON.response ? xhr.responseJSON.response.result : '';
 		if (save && result !== 'error') {
 			markSaved(save.form, save.edits);
 		}
-		var url = (settings && settings.url) || '';
 		reloading = reloading.filter(function (entry) {
-			if (url !== entry.api && url.slice(-entry.api.length - 1) !== '/' + entry.api) {
+			if (entry.old.isConnected) {
 				return true;
 			}
-			// The fields were rebuilt by upstream's success handler, which runs before this one
+			// The success handler that rebuilt the fields ran before this one
 			markSaved(entry.form, editCount(entry.form));
 			return false;
 		});
