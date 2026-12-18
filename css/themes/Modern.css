@@ -1834,7 +1834,6 @@ input:focus-visible + .switchery {
 	.iziToast-wrapper-bottomCenter .iziToast.update-notify {
 		width: calc(100% - 16px);
 		margin: 0 8px 8px;
-		border-radius: 14px;
 	}
 
 	.iziToast.update-notify > .iziToast-body {
