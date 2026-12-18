@@ -203,11 +203,12 @@
 		}
 	}
 
-	// A combined downloader's tab badge spins until its first load; show that it failed instead.
-	// The normal render puts the count back once the request works.
+	// A combined downloader's tab badge shows a spinner or the last count; after a failed load
+	// neither is true, so show that it's unavailable. The normal render puts the count back once
+	// the request works.
 	function markBadge(badge) {
-		if (badge && badge.querySelector('.fa-spinner')) {
-			badge.innerHTML = '<i class="mdi mdi-alert-circle-outline" title="Unavailable" aria-label="Unavailable"></i>';
+		if (badge && !badge.querySelector('.fork-badge-unavailable')) {
+			badge.innerHTML = '<i class="mdi mdi-alert-circle-outline fork-badge-unavailable" title="Unavailable" aria-label="Unavailable"></i>';
 		}
 	}
 
