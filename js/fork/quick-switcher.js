@@ -231,9 +231,15 @@
 
 	// Settings pages load after the Settings tab opens, so wait for each link to appear. Only look
 	// inside the main pane's Settings container, not a copy that may be open in the split pane.
-	function clickWhenReady(scope, selector, done) {
+	// A newer pick (or reopening the switcher) cancels any wait still pending from an older one.
+	var navToken = 0;
+
+	function clickWhenReady(scope, selector, token, done) {
 		var tries = 0;
 		(function attempt() {
+			if (token !== navToken) {
+				return;
+			}
 			var container = document.querySelector(scope);
 			var link = container && container.querySelector('a[href="' + selector + '"]');
 			if (link) {
@@ -251,6 +257,7 @@
 		if (!item) {
 			return;
 		}
+		var token = ++navToken;
 		remember(item);
 		close();
 		if (item.kind === 'tab') {
@@ -259,9 +266,9 @@
 		}
 		tabActions(fakeEvent(false), item.tabId);
 		var scope = '#internal-' + item.tabId;
-		clickWhenReady(scope, item.main, function () {
+		clickWhenReady(scope, item.main, token, function () {
 			if (item.sub) {
-				clickWhenReady(scope, item.sub);
+				clickWhenReady(scope, item.sub, token);
 			}
 		});
 	}
@@ -284,11 +291,18 @@
 		list = root.querySelector('.qs-list');
 
 		root.querySelector('.qs-backdrop').addEventListener('mousedown', close);
+		// Clicks on the list, footer or padding would take focus from the input; keep it there
+		root.querySelector('.qs-panel').addEventListener('mousedown', function (e) {
+			if (e.target !== input) {
+				e.preventDefault();
+			}
+		});
 		input.addEventListener('input', function () {
 			selected = 0;
 			render();
 		});
-		input.addEventListener('keydown', function (e) {
+		// Listen on the whole dialog so the keys still work if focus ends up elsewhere inside it
+		root.addEventListener('keydown', function (e) {
 			if (e.key === 'ArrowDown') {
 				e.preventDefault();
 				move(1);
@@ -333,6 +347,7 @@
 			build();
 		}
 		items = buildItems();
+		navToken++;
 		lastFocus = document.activeElement;
 		input.value = '';
 		selected = 0;
