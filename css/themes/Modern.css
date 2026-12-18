@@ -1354,18 +1354,147 @@ html[data-org-style="light"] .panel-heading .text-white {
 	color: var(--m-text) !important;
 }
 
-/* ---------- Login ---------- */
+/* ---------- Login ----------
+ * A centred card over the (dimmed, blurred) login wallpaper instead of a full-height right panel.
+ */
+.login-register {
+	display: flex !important;
+	align-items: center;
+	justify-content: center;
+	/* light.css makes this position: relative on phones, which leaves it unsized and unscrollable */
+	position: fixed !important;
+	inset: 0;
+	width: auto !important;
+	height: auto !important;
+	/* Top padding keeps the card clear of the top bar, which sits above it */
+	padding: calc(var(--m-topbar-h) + 16px) 20px 32px;
+	overflow-y: auto;
+	background-size: cover !important;
+	background-position: center !important;
+}
+
+.login-register::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	background:
+		radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb, var(--m-accent) 18%, transparent), transparent 60%),
+		color-mix(in srgb, var(--m-bg) 72%, transparent);
+	-webkit-backdrop-filter: blur(10px) saturate(120%);
+	backdrop-filter: blur(10px) saturate(120%);
+	pointer-events: none;
+}
+
 .login-register .login-sidebar {
-	background: var(--m-shell) !important;
-	border-left: 1px solid var(--m-border);
-	box-shadow: var(--m-shadow-lg);
+	position: relative !important;
+	top: auto !important;
+	right: auto !important;
+	left: auto !important;
+	width: 100% !important;
+	max-width: 420px;
+	height: auto !important;
+	min-height: 0 !important;
+	margin: auto;
+	padding: 28px 26px 22px;
+	background: color-mix(in srgb, var(--m-card) 90%, transparent) !important;
+	border: 1px solid var(--m-border-strong);
+	border-radius: 22px;
+	box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+	-webkit-backdrop-filter: blur(18px);
+	backdrop-filter: blur(18px);
+	animation: m-login-in 0.35s var(--m-ease) backwards;
+}
+
+@keyframes m-login-in {
+	from { opacity: 0; transform: translateY(10px) scale(0.985); }
+	to { opacity: 1; transform: none; }
 }
 
 .login-register .login-sidebar .white-box {
 	background: transparent !important;
 	border: 0 !important;
 	box-shadow: none !important;
+	padding: 0 !important;
+	margin: 0 !important;
 	animation: none;
+}
+
+/* The site name, which the template only shows on phones, heads the card */
+.login-register #login-logo {
+	display: block !important;
+	margin: 0 0 22px;
+	text-align: center;
+	text-decoration: none;
+}
+
+.login-register #login-logo h1 {
+	margin: 0;
+	font-size: 24px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	color: var(--m-text);
+}
+
+.login-register #login-logo .login-subtitle {
+	display: block;
+	margin-top: 6px;
+	font-size: 13.5px;
+	color: var(--m-text-3);
+}
+
+.login-register .form-group {
+	margin-left: 0;
+	margin-right: 0;
+}
+
+.login-register .login-button,
+.login-register .oidc-login-button {
+	padding: 12px 16px !important;
+	font-size: 14.5px !important;
+	border-radius: 12px !important;
+	font-weight: 600;
+}
+
+.login-register #local-login-toggle a {
+	color: var(--m-text-3) !important;
+	font-size: 13.5px;
+}
+
+.login-register #local-login-toggle a:hover {
+	color: var(--m-text) !important;
+}
+
+.login-register .panel {
+	background: transparent !important;
+	border: 0 !important;
+	box-shadow: none !important;
+}
+
+/* Line the local fields up with the SSO button (drop the template's column and panel insets) */
+.login-register #loginform .panel-body,
+.login-register #loginform .panel-wrapper {
+	padding: 0 !important;
+}
+
+/* Only columns sitting directly in a form-group; the OAuth buttons' .row wrappers keep their
+   column padding to offset the row's negative margins */
+.login-register #loginform .form-group > [class*="col-xs-"] {
+	padding-left: 0;
+	padding-right: 0;
+}
+
+@media (max-width: 767px) {
+	.login-register {
+		align-items: flex-start;
+		padding: 56px 12px 20px;
+	}
+
+	.login-register .login-sidebar {
+		/* Vertical auto margins would still centre the card */
+		margin: 0 auto;
+		padding: 22px 18px 18px;
+		border-radius: 18px;
+	}
 }
 
 /* ---------- Misc ---------- */

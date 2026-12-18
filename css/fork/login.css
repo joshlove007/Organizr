@@ -1,0 +1,4 @@
+/* The login subtitle added to logoOrText() is only part of the Modern theme's login card */
+.login-subtitle {
+	display: none;
+}
