@@ -69,6 +69,8 @@ class Organizr
 	use UptimeKumaHomepageItem;
 	use JellyStatHomepageItem;
 	use PromPageHomepageItem;
+	// Fork
+	use LauncherHomepageItem;
 
 
 	// ===================================
