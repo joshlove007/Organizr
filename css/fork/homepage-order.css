@@ -1,0 +1,28 @@
+/* Fork: Homepage Order toolbar (see js/fork/homepage-order.js) */
+.fork-order-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+	clear: both;
+	padding: 0 15px 8px;
+	font-size: 13px;
+}
+
+.fork-order-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.fork-order-toggle input {
+	margin: 0;
+}
+
+.fork-order-count,
+.fork-order-legend {
+	opacity: 0.7;
+}

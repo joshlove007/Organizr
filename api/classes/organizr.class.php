@@ -4893,6 +4893,33 @@ class Organizr
 	public function buildHomepageSettings()
 	{
 		$homepageOrder = $this->homepageOrderList();
+		// Fork: whether all of a homepage widget's "enabled" switches are on, from the same
+		// *HomepagePermissions() lists the widget itself checks before rendering
+		$widgetEnabled = function ($method, $widget) {
+			$permissions = method_exists($this, $method) ? $this->$method($widget) : [];
+			foreach ($permissions['enabled'] ?? [] as $configKey) {
+				if (empty($this->config[$configKey])) {
+					return false;
+				}
+			}
+			return !empty($permissions['enabled']);
+		};
+		$widgetPermissions = [
+			'homepageOrderplexnowplaying' => ['plexHomepagePermissions', 'streams'],
+			'homepageOrderplexrecent' => ['plexHomepagePermissions', 'recent'],
+			'homepageOrderplexplaylist' => ['plexHomepagePermissions', 'playlists'],
+			'homepageOrderembynowplaying' => ['embyHomepagePermissions', 'streams'],
+			'homepageOrderembyrecent' => ['embyHomepagePermissions', 'recent'],
+			'homepageOrderjellyfinnowplaying' => ['jellyfinHomepagePermissions', 'streams'],
+			'homepageOrderjellyfinrecent' => ['jellyfinHomepagePermissions', 'recent'],
+			'homepageOrderSonarrQueue' => ['sonarrHomepagePermissions', 'queue'],
+			'homepageOrderRadarrQueue' => ['radarrHomepagePermissions', 'queue'],
+		];
+		$widgetPermissions = array_change_key_case($widgetPermissions, CASE_LOWER);
+		// A download client only feeds the combined downloader while it is turned on itself
+		$combines = function ($client, $enabledKey) {
+			return !empty($this->config[$client . 'Combine']) && !empty($this->config[$enabledKey]);
+		};
 		$homepageList = '<div class="col-lg-12"><h4 lang="en">Drag Homepage Items to Order Them</h4></div><div id="homepage-items-sort" class="external-events">';
 		$inputList = '<form id="homepage-values" class="row">';
 		foreach ($homepageOrder as $key => $val) {
@@ -5031,14 +5058,14 @@ class Organizr
 				case 'homepageOrdercalendar':
 					$class = 'bg-primary';
 					$image = 'plugins/images/tabs/calendar.png';
-					if (!$this->config['homepageCalendarEnabled'] && !$this->config['homepageSonarrEnabled'] && !$this->config['homepageRadarrEnabled'] && !$this->config['homepageSickrageEnabled'] && !$this->config['homepageCouchpotatoEnabled']) {
+					if (!$this->config['homepageCalendarEnabled'] && !$this->config['homepageSonarrEnabled'] && !$this->config['homepageRadarrEnabled'] && !$this->config['homepageSickrageEnabled'] && !$this->config['homepageCouchpotatoEnabled'] && !($this->config['homepageLidarrEnabled'] ?? false) && !($this->config['homepageTraktEnabled'] ?? false)) { // Fork: Lidarr and Trakt feed the calendar too
 						$class .= ' faded';
 					}
 					break;
 				case 'homepageOrderdownloader':
 					$class = 'bg-inverse';
 					$image = 'plugins/images/tabs/downloader.png';
-					if (!$this->config['jdownloaderCombine'] && !$this->config['sabnzbdCombine'] && !$this->config['nzbgetCombine'] && !$this->config['rTorrentCombine'] && !$this->config['delugeCombine'] && !$this->config['transmissionCombine'] && !$this->config['qBittorrentCombine'] && !$this->config['uTorrentCombine']) {
+					if (!$combines('jdownloader', 'homepageJdownloaderEnabled') && !$combines('sabnzbd', 'homepageSabnzbdEnabled') && !$combines('nzbget', 'homepageNzbgetEnabled') && !$combines('rTorrent', 'homepagerTorrentEnabled') && !$combines('deluge', 'homepageDelugeEnabled') && !$combines('transmission', 'homepageTransmissionEnabled') && !$combines('qBittorrent', 'homepageqBittorrentEnabled') && !$combines('uTorrent', 'homepageuTorrentEnabled') && !(($this->config['homepageSonarrQueueCombine'] ?? false) && $widgetEnabled('sonarrHomepagePermissions', 'queue')) && !(($this->config['homepageRadarrQueueCombine'] ?? false) && $widgetEnabled('radarrHomepagePermissions', 'queue'))) { // Fork: only sources that are turned on count, and the Sonarr/Radarr queues feed the combined downloader too
 						$class .= ' faded';
 					}
 					break;
@@ -5164,7 +5191,25 @@ class Organizr
 				default:
 					$class = 'blue-bg';
 					$image = '';
+					// Fork: items without their own case above (Launcher, newer upstream items) are faded
+					// too when their homepage<Name>Enabled switch is off
+					$enabledKey = 'homepage' . substr($key, strlen('homepageOrder')) . 'Enabled';
+					foreach ($this->config as $configKey => $configValue) {
+						if (strcasecmp($configKey, $enabledKey) === 0) {
+							if (!$configValue) {
+								$class .= ' faded';
+							}
+							break;
+						}
+					}
 					break;
+			}
+			// Fork: Now Playing / Recent / Playlist tiles also need their own switch, not just the server's
+			if (isset($widgetPermissions[strtolower($key)])) {
+				$class = trim(str_replace(' faded', '', $class));
+				if (!$widgetEnabled($widgetPermissions[strtolower($key)][0], $widgetPermissions[strtolower($key)][1])) {
+					$class .= ' faded';
+				}
 			}
 			$homepageList .= '
 		<div class="col-md-3 col-xs-12 sort-homepage m-t-10 hvr-grow clearfix">
