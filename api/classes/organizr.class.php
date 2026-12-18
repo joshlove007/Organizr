@@ -1705,6 +1705,50 @@ class Organizr
 		}
 	}
 
+	/**
+	 * Save the email the sign-in source knows (LDAP mail attribute or OIDC claim) when Organizr only has
+	 * a placeholder (users created without an email get random@placeholder.eml) or nothing. Emails set
+	 * by hand are left alone. Returns the email now stored for the user.
+	 */
+	public function fillMissingUserEmail($user, $email)
+	{
+		// Hand back exactly what is stored (it can be NULL) when nothing changes, so callers never
+		// look the user up by an empty email instead.
+		$stored = $user['email'] ?? null;
+		$current = (string)($stored ?? '');
+		$email = trim((string)$email);
+		$isPlaceholder = $current === '' || str_ends_with(strtolower($current), '@placeholder.eml');
+		if (!$isPlaceholder || $email === '' || !$this->validateEmail($email) || empty($user['id'])) {
+			return $stored;
+		}
+		$email = $this->sanitizeEmail($email);
+		// One statement, so two sign-ins at the same moment can't both claim the address. It must not
+		// already be another account's email or username, because sign-in matches either one.
+		try {
+			$this->db->query(
+				'UPDATE [users] SET [email] = ? WHERE [id] = ? AND ([email] IS NULL OR [email] = ? OR LOWER([email]) LIKE ?)',
+				$email,
+				$user['id'],
+				'',
+				'%@placeholder.eml',
+				'AND NOT EXISTS (SELECT 1 FROM (SELECT [id] FROM [users] WHERE [id] != ? AND (LOWER([email]) = LOWER(?) OR LOWER([username]) = LOWER(?))) AS taken)',
+				$user['id'],
+				$email,
+				$email
+			);
+			$updated = $this->db->getAffectedRows() > 0;
+		} catch (Exception $e) {
+			$this->setLoggerChannel('User')->error('Failed to save email: ' . $e->getMessage());
+			return $stored;
+		}
+		if ($updated) {
+			$this->setLoggerChannel('User', $user['username'] ?? '')->info('Saved email from the sign-in source: ' . $email);
+			return $email;
+		}
+		$this->setLoggerChannel('User', $user['username'] ?? '')->warning('Kept the placeholder email because another account already uses ' . $email);
+		return $stored;
+	}
+
 	protected function invalidToken($token)
 	{
 		if (isset($_COOKIE[$this->cookieName])) {
@@ -4045,6 +4089,9 @@ class Organizr
 				// End 2FA
 				if (is_array($authSuccess) && !empty($authSuccess['photo']) && $this->canSyncUserAvatar($result['image'] ?? '')) {
 					$this->saveUserAvatar($result, $authSuccess['photo']);
+				}
+				if (is_array($authSuccess) && !empty($authSuccess['email'])) {
+					$result['email'] = $this->fillMissingUserEmail($result, $authSuccess['email']);
 				}
 				// authentication passed - 1) mark active and update token
 				$createToken = $this->createToken($result['username'], $result['email'], $days);
