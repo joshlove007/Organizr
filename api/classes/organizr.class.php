@@ -4893,6 +4893,26 @@ class Organizr
 	public function buildHomepageSettings()
 	{
 		$homepageOrder = $this->homepageOrderList();
+		// Fork: whether all of a homepage widget's "enabled" switches are on, from the same
+		// *HomepagePermissions() lists the widget itself checks before rendering
+		$widgetEnabled = function ($method, $widget) {
+			$permissions = method_exists($this, $method) ? $this->$method($widget) : [];
+			foreach ($permissions['enabled'] ?? [] as $configKey) {
+				if (empty($this->config[$configKey])) {
+					return false;
+				}
+			}
+			return !empty($permissions['enabled']);
+		};
+		$widgetPermissions = [
+			'homepageOrderplexnowplaying' => ['plexHomepagePermissions', 'streams'],
+			'homepageOrderplexrecent' => ['plexHomepagePermissions', 'recent'],
+			'homepageOrderplexplaylist' => ['plexHomepagePermissions', 'playlists'],
+			'homepageOrderembynowplaying' => ['embyHomepagePermissions', 'streams'],
+			'homepageOrderembyrecent' => ['embyHomepagePermissions', 'recent'],
+			'homepageOrderjellyfinnowplaying' => ['jellyfinHomepagePermissions', 'streams'],
+			'homepageOrderjellyfinrecent' => ['jellyfinHomepagePermissions', 'recent'],
+		];
 		$homepageList = '<div class="col-lg-12"><h4 lang="en">Drag Homepage Items to Order Them</h4></div><div id="homepage-items-sort" class="external-events">';
 		$inputList = '<form id="homepage-values" class="row">';
 		foreach ($homepageOrder as $key => $val) {
@@ -5038,7 +5058,7 @@ class Organizr
 				case 'homepageOrderdownloader':
 					$class = 'bg-inverse';
 					$image = 'plugins/images/tabs/downloader.png';
-					if (!$this->config['jdownloaderCombine'] && !$this->config['sabnzbdCombine'] && !$this->config['nzbgetCombine'] && !$this->config['rTorrentCombine'] && !$this->config['delugeCombine'] && !$this->config['transmissionCombine'] && !$this->config['qBittorrentCombine'] && !$this->config['uTorrentCombine'] && !($this->config['homepageSonarrQueueCombine'] ?? false) && !($this->config['homepageRadarrQueueCombine'] ?? false)) { // Fork: the Sonarr/Radarr queues can feed the combined downloader too
+					if (!$this->config['jdownloaderCombine'] && !$this->config['sabnzbdCombine'] && !$this->config['nzbgetCombine'] && !$this->config['rTorrentCombine'] && !$this->config['delugeCombine'] && !$this->config['transmissionCombine'] && !$this->config['qBittorrentCombine'] && !$this->config['uTorrentCombine'] && !(($this->config['homepageSonarrQueueCombine'] ?? false) && $widgetEnabled('sonarrHomepagePermissions', 'queue')) && !(($this->config['homepageRadarrQueueCombine'] ?? false) && $widgetEnabled('radarrHomepagePermissions', 'queue'))) { // Fork: the Sonarr/Radarr queues feed the combined downloader too when they're on
 						$class .= ' faded';
 					}
 					break;
@@ -5176,6 +5196,13 @@ class Organizr
 						}
 					}
 					break;
+			}
+			// Fork: Now Playing / Recent / Playlist tiles also need their own switch, not just the server's
+			if (isset($widgetPermissions[$key])) {
+				$class = trim(str_replace(' faded', '', $class));
+				if (!$widgetEnabled($widgetPermissions[$key][0], $widgetPermissions[$key][1])) {
+					$class .= ' faded';
+				}
 			}
 			$homepageList .= '
 		<div class="col-md-3 col-xs-12 sort-homepage m-t-10 hvr-grow clearfix">
