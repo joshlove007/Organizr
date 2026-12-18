@@ -392,6 +392,36 @@ html:not([data-org-style="horizontal"]) .show-sidebar #side-menu ul > li > a {
 	padding-bottom: 9px !important;
 }
 
+/* Offline markers (Organizr puts a div.menu-...-ping in each link) sit on the icon's corner,
+   outside the flex row, so they show in the rail and the open sidebar alike */
+#side-menu li > a > div[class$="-ping"] {
+	position: absolute;
+	top: 9px;
+	left: 27px;
+	width: 0;
+	height: 0;
+	margin: 0;
+	pointer-events: none;
+}
+
+#side-menu li > a .ping .point {
+	left: 0;
+	top: 0;
+	width: 8px;
+	height: 8px;
+	background: var(--m-danger);
+	box-shadow: 0 0 0 2px var(--m-shell);
+}
+
+#side-menu li > a .ping .heartbit {
+	left: -4px;
+	top: -4px;
+	width: 16px;
+	height: 16px;
+	border-width: 2px;
+	border-color: var(--m-danger);
+}
+
 /* Category arrows and counts only make sense in the open sidebar */
 .sidebar:not(:hover) #side-menu .label,
 .sidebar:not(:hover) #side-menu .fa.arrow {
