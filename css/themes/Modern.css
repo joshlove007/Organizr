@@ -1,0 +1,1000 @@
+/*
+ * Modern: a clean, current look for Organizr (this fork's default theme).
+ *
+ * Colours live in the CSS variables below, so the whole theme can be re-tinted in one place.
+ * Works with the Dark and Light styles (js/fork/style-detect.js sets html[data-org-style]).
+ * Customize > Appearance colours still win, because Organizr injects them after the theme.
+ */
+
+/* ---------- Tokens ---------- */
+:root {
+	--m-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+	--m-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+	--m-bg: #0b0f16;
+	--m-shell: #0f141d;
+	--m-card: #141a24;
+	--m-raised: #1a2130;
+	--m-input: #0f141d;
+	--m-hover: rgba(148, 163, 184, 0.08);
+	--m-border: rgba(148, 163, 184, 0.12);
+	--m-border-strong: rgba(148, 163, 184, 0.22);
+
+	--m-text: #e6eaf2;
+	--m-text-2: #a7b0c0;
+	--m-text-3: #6b7588;
+
+	--m-accent: #4c8dff;
+	--m-accent-2: #22c3d6;
+	--m-accent-text: #ffffff;
+	--m-accent-soft: rgba(76, 141, 255, 0.14);
+	--m-accent-ring: rgba(76, 141, 255, 0.40);
+	--m-gradient: linear-gradient(135deg, var(--m-accent) 0%, var(--m-accent-2) 100%);
+
+	--m-success: #22c55e;
+	--m-warning: #f59e0b;
+	--m-danger: #ef4444;
+	--m-info: #38bdf8;
+
+	--m-radius-sm: 8px;
+	--m-radius: 12px;
+	--m-radius-lg: 16px;
+	--m-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px -12px rgba(0, 0, 0, 0.55);
+	--m-shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+	--m-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--m-topbar-h: 52px;
+}
+
+html[data-org-style="light"] {
+	--m-bg: #f4f6fb;
+	--m-shell: #ffffff;
+	--m-card: #ffffff;
+	--m-raised: #f1f4f9;
+	--m-input: #ffffff;
+	--m-hover: rgba(15, 23, 42, 0.05);
+	--m-border: rgba(15, 23, 42, 0.08);
+	--m-border-strong: rgba(15, 23, 42, 0.16);
+	--m-text: #0f172a;
+	--m-text-2: #475569;
+	--m-text-3: #94a3b8;
+	--m-accent: #2563eb;
+	--m-accent-2: #0891b2;
+	--m-accent-soft: rgba(37, 99, 235, 0.10);
+	--m-accent-ring: rgba(37, 99, 235, 0.30);
+	--m-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px -14px rgba(15, 23, 42, 0.18);
+	--m-shadow-lg: 0 24px 60px -24px rgba(15, 23, 42, 0.35);
+}
+
+/* ---------- Base ---------- */
+html,
+body,
+#page-wrapper {
+	background: var(--m-bg) !important;
+}
+
+body,
+h1, h2, h3, h4, h5, h6,
+.btn,
+.form-control,
+input,
+select,
+textarea,
+.dropdown-menu,
+.tooltip,
+.popover,
+.sweet-alert,
+.swal2-popup {
+	font-family: var(--m-font) !important;
+	-webkit-font-smoothing: antialiased;
+}
+
+body {
+	color: var(--m-text-2);
+	font-size: 14px;
+	letter-spacing: 0;
+}
+
+h1, h2, h3, h4, h5, h6,
+.box-title,
+.panel-title {
+	color: var(--m-text);
+	letter-spacing: -0.01em;
+}
+
+a {
+	color: var(--m-accent);
+	transition: color 0.15s var(--m-ease);
+}
+
+a:hover,
+a:focus {
+	color: var(--m-accent-2);
+}
+
+code,
+pre,
+kbd {
+	font-family: var(--m-mono);
+	background: var(--m-raised);
+	color: var(--m-text);
+	border-radius: 6px;
+	border: 1px solid var(--m-border);
+}
+
+hr {
+	border-top-color: var(--m-border);
+}
+
+::selection {
+	background: var(--m-accent-soft);
+	color: var(--m-text);
+}
+
+/* Visible keyboard focus everywhere, invisible for mouse clicks */
+:focus {
+	outline: none;
+}
+
+:focus-visible {
+	outline: 2px solid var(--m-accent) !important;
+	outline-offset: 2px;
+}
+
+/* Thin, quiet scrollbars */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--m-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+	background: var(--m-border-strong);
+	border-radius: 10px;
+	border: 2px solid transparent;
+	background-clip: padding-box;
+}
+
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.os-theme-dark > .os-scrollbar > .os-scrollbar-track > .os-scrollbar-handle {
+	background: var(--m-border-strong);
+}
+
+/* ---------- Top bar ---------- */
+.navbar,
+.navbar-default {
+	background: transparent;
+	border: 0;
+}
+
+.navbar-header {
+	background: color-mix(in srgb, var(--m-shell) 82%, transparent) !important;
+	-webkit-backdrop-filter: saturate(140%) blur(14px);
+	backdrop-filter: saturate(140%) blur(14px);
+	border-bottom: 1px solid var(--m-border);
+	box-shadow: none;
+}
+
+.logo,
+.logo b,
+#main-logo {
+	color: var(--m-text) !important;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	text-transform: none;
+}
+
+.navbar-top-links > li > a,
+.navbar-top-links > li > a i,
+.logo i {
+	color: var(--m-text-2) !important;
+}
+
+.navbar-top-links > li > a {
+	border-radius: var(--m-radius-sm);
+	transition: background 0.15s var(--m-ease), color 0.15s var(--m-ease);
+}
+
+.navbar-top-links > li > a:hover,
+.navbar-top-links > li > a:focus,
+.nav .open > a,
+.nav .open > a:focus,
+.nav .open > a:hover {
+	background: var(--m-hover) !important;
+	color: var(--m-text) !important;
+}
+
+.navbar-top-links > li > a:hover i {
+	color: var(--m-text) !important;
+}
+
+.navbar-top-links .profile-pic img,
+.navbar-top-links img.img-circle {
+	box-shadow: 0 0 0 2px var(--m-border-strong);
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar,
+.sidebar .sidebar-head {
+	background: var(--m-shell) !important;
+	box-shadow: none !important;
+	border-right: 1px solid var(--m-border);
+}
+
+.sidebar .sidebar-head {
+	border-bottom: 1px solid var(--m-border);
+}
+
+.sidebar .sidebar-head h3,
+.sidebar .sidebar-head h3 i,
+.sidebar .sidebar-head .open-close i {
+	color: var(--m-text) !important;
+	font-weight: 600;
+}
+
+#side-menu > li > a,
+#side-menu ul > li > a {
+	color: var(--m-text-2) !important;
+	border-left: 0 !important;
+	border-radius: 10px;
+	margin: 2px 8px;
+	transition: background 0.15s var(--m-ease), color 0.15s var(--m-ease);
+}
+
+#side-menu > li > a i,
+#side-menu > li > a img {
+	opacity: 0.85;
+	transition: opacity 0.15s var(--m-ease), transform 0.2s var(--m-ease);
+}
+
+#side-menu > li > a:hover,
+#side-menu > li > a:focus,
+#side-menu ul > li > a:hover,
+#side-menu ul > li > a:focus {
+	background: var(--m-hover) !important;
+	color: var(--m-text) !important;
+}
+
+#side-menu > li > a:hover i,
+#side-menu > li > a:hover img {
+	opacity: 1;
+}
+
+/* Active tab: soft accent pill with a bright marker, instead of a grey inset bar */
+#side-menu > li > a.active,
+#side-menu > li > ul > li > a.active {
+	background: var(--m-accent-soft) !important;
+	color: var(--m-text) !important;
+	font-weight: 600;
+	box-shadow: inset 3px 0 0 0 var(--m-accent) !important;
+}
+
+#side-menu > li > a.active i,
+#side-menu > li > a.active img,
+#side-menu > li > ul > li > a.active img {
+	opacity: 1;
+	color: var(--m-accent) !important;
+	text-shadow: none !important;
+	filter: none !important;
+}
+
+#side-menu ul.nav-second-level {
+	background: transparent !important;
+}
+
+#side-menu ul.nav-second-level > li > a {
+	padding-top: 9px;
+	padding-bottom: 9px;
+}
+
+#side-menu .label,
+.sidebar .label-custom,
+.label-inverse {
+	background: var(--m-raised) !important;
+	color: var(--m-text-2) !important;
+	border: 1px solid var(--m-border);
+	border-radius: 999px;
+	font-weight: 600;
+	padding: 2px 7px;
+}
+
+#side-menu li.devider,
+#side-menu li.devider:hover {
+	background: var(--m-border) !important;
+	margin: 8px 16px;
+	height: 1px;
+}
+
+/* ---------- Page header (breadcrumb row) ---------- */
+.bg-title {
+	background: transparent !important;
+	border-bottom: 1px solid var(--m-border);
+	box-shadow: none;
+}
+
+.bg-title h4,
+.bg-title .page-title {
+	color: var(--m-text) !important;
+	font-weight: 650;
+	text-transform: none;
+	letter-spacing: -0.01em;
+	font-size: 18px;
+}
+
+.breadcrumb,
+.breadcrumb > li,
+.breadcrumb > li a {
+	color: var(--m-text-3);
+}
+
+.bg-title .breadcrumb .active {
+	color: var(--m-text-2) !important;
+}
+
+.breadcrumb > li + li:before {
+	color: var(--m-text-3) !important;
+}
+
+/* ---------- Cards and panels ---------- */
+.white-box,
+.panel,
+.card {
+	background: var(--m-card) !important;
+	border: 1px solid var(--m-border) !important;
+	border-radius: var(--m-radius-lg) !important;
+	box-shadow: var(--m-shadow);
+	color: var(--m-text-2);
+}
+
+.white-box .box-title {
+	color: var(--m-text);
+	font-weight: 600;
+	text-transform: none;
+	letter-spacing: -0.005em;
+	font-size: 15px;
+}
+
+.panel {
+	overflow: hidden;
+}
+
+.panel .panel-heading,
+.panel-default .panel-heading,
+.panel-info .panel-heading,
+.panel-inverse .panel-heading,
+.panel-dark .panel-heading,
+.panel-theme .panel-heading,
+.panel-white .panel-heading,
+.panel-custom .panel-heading {
+	background: transparent !important;
+	color: var(--m-text) !important;
+	border-bottom: 1px solid var(--m-border) !important;
+	font-weight: 600;
+	text-transform: none;
+	letter-spacing: 0;
+	font-size: 15px;
+}
+
+.panel .panel-heading a,
+.panel-theme .panel-heading a {
+	color: var(--m-text) !important;
+}
+
+.panel .panel-body,
+.panel-wrapper,
+.panel-footer {
+	background: transparent !important;
+	color: var(--m-text-2);
+}
+
+.panel-footer {
+	border-top: 1px solid var(--m-border) !important;
+}
+
+.panel-group .panel + .panel {
+	margin-top: 8px;
+}
+
+/* Status-coloured panels keep a thin coloured edge instead of a loud header */
+.panel-success { box-shadow: inset 3px 0 0 var(--m-success), var(--m-shadow); }
+.panel-warning { box-shadow: inset 3px 0 0 var(--m-warning), var(--m-shadow); }
+.panel-danger { box-shadow: inset 3px 0 0 var(--m-danger), var(--m-shadow); }
+
+/* ---------- Settings: main section tabs ---------- */
+.sttabs nav {
+	background: transparent;
+}
+
+.sttabs nav ul {
+	display: flex;
+	gap: 6px;
+	padding: 6px;
+	margin: 0 0 18px;
+	background: var(--m-shell);
+	border: 1px solid var(--m-border);
+	border-radius: var(--m-radius-lg);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.sttabs nav ul::-webkit-scrollbar {
+	display: none;
+}
+
+.sttabs nav ul li {
+	flex: 1 0 auto;
+	width: auto !important;
+	margin: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+}
+
+.sttabs nav a,
+.tabs-style-flip nav a {
+	color: var(--m-text-2) !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: 10px;
+	padding: 10px 14px !important;
+	line-height: 1.2;
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+	transition: background 0.15s var(--m-ease), color 0.15s var(--m-ease);
+}
+
+.sttabs nav a span {
+	text-transform: none;
+	letter-spacing: 0;
+	font-size: 14px;
+}
+
+.tabs-style-flip nav a::after,
+.tabs-style-flip nav li.tab-current a::after {
+	display: none !important;
+}
+
+.sttabs nav a:hover,
+.sttabs nav a:focus {
+	background: var(--m-hover) !important;
+	color: var(--m-text) !important;
+}
+
+.sttabs nav li.tab-current a,
+.tabs-style-flip nav li.tab-current a {
+	background: var(--m-accent-soft) !important;
+	color: var(--m-text) !important;
+	box-shadow: inset 0 0 0 1px var(--m-accent-ring);
+}
+
+.sttabs nav li.tab-current a::before {
+	color: var(--m-accent) !important;
+}
+
+.tabs-style-flip .content-wrap,
+.sttabs .content-wrap section {
+	background: transparent !important;
+	border: 0 !important;
+}
+
+/* ---------- Sub-tabs and pills ---------- */
+.nav-tabs,
+.customtab,
+.customtab2 {
+	border-bottom: 1px solid var(--m-border) !important;
+}
+
+.nav-tabs > li > a,
+.customtab li a,
+.customtab2 li a {
+	color: var(--m-text-2) !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: 10px 10px 0 0 !important;
+	margin-right: 2px;
+	font-weight: 500;
+	transition: color 0.15s var(--m-ease), background 0.15s var(--m-ease);
+}
+
+.nav-tabs > li > a:hover,
+.customtab li a:hover,
+.customtab2 li a:hover {
+	color: var(--m-text) !important;
+	background: var(--m-hover) !important;
+}
+
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:focus,
+.nav-tabs > li.active > a:hover,
+.customtab li.active a,
+.customtab li.active a:hover,
+.customtab li.active a:focus,
+.customtab2 li.active a,
+.customtab2 li.active a:focus,
+.customtab2 li.active a:hover {
+	color: var(--m-text) !important;
+	background: transparent !important;
+	box-shadow: inset 0 -2px 0 0 var(--m-accent);
+	font-weight: 600;
+}
+
+.nav-pills > li > a {
+	border-radius: 999px;
+	color: var(--m-text-2);
+}
+
+.nav-pills > li.active > a,
+.nav-pills > li.active > a:focus,
+.nav-pills > li.active > a:hover {
+	background: var(--m-accent-soft) !important;
+	color: var(--m-text) !important;
+	box-shadow: inset 0 0 0 1px var(--m-accent-ring);
+}
+
+.tabs-vertical li a {
+	border-radius: 10px;
+	color: var(--m-text-2);
+}
+
+.tabs-vertical li.active a,
+.tabs-vertical li.active a:hover,
+.tabs-vertical li.active a:focus {
+	background: var(--m-accent-soft) !important;
+	color: var(--m-text) !important;
+	border-right: 0 !important;
+	box-shadow: inset 3px 0 0 var(--m-accent);
+}
+
+/* ---------- Forms ---------- */
+.form-control,
+.input-group-addon,
+.bootstrap-select > .dropdown-toggle,
+.select2-container .select2-choice,
+.custom-select,
+textarea.form-control {
+	background: var(--m-input) !important;
+	color: var(--m-text) !important;
+	border: 1px solid var(--m-border-strong) !important;
+	border-radius: 10px !important;
+	box-shadow: none !important;
+	min-height: 38px;
+	transition: border-color 0.15s var(--m-ease), box-shadow 0.15s var(--m-ease);
+}
+
+.input-group .form-control:not(:first-child),
+.input-group-addon:not(:first-child) {
+	border-top-left-radius: 0 !important;
+	border-bottom-left-radius: 0 !important;
+}
+
+.input-group .form-control:not(:last-child),
+.input-group-addon:not(:last-child) {
+	border-top-right-radius: 0 !important;
+	border-bottom-right-radius: 0 !important;
+}
+
+.input-group-addon {
+	color: var(--m-text-3) !important;
+	background: var(--m-raised) !important;
+}
+
+.form-control:hover {
+	border-color: color-mix(in srgb, var(--m-accent) 35%, var(--m-border-strong)) !important;
+}
+
+.form-control:focus {
+	border-color: var(--m-accent) !important;
+	box-shadow: 0 0 0 3px var(--m-accent-soft) !important;
+}
+
+.form-control::placeholder {
+	color: var(--m-text-3) !important;
+}
+
+.form-control[disabled],
+.form-control[readonly],
+fieldset[disabled] .form-control {
+	background: var(--m-raised) !important;
+	color: var(--m-text-3) !important;
+	opacity: 1;
+}
+
+label,
+.control-label {
+	color: var(--m-text-2);
+	font-weight: 500;
+}
+
+.help-block,
+.text-muted {
+	color: var(--m-text-3) !important;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+	border-radius: 10px !important;
+	font-weight: 600;
+	letter-spacing: 0;
+	text-transform: none !important;
+	box-shadow: none;
+	transition: background 0.15s var(--m-ease), border-color 0.15s var(--m-ease), color 0.15s var(--m-ease), transform 0.1s var(--m-ease), box-shadow 0.15s var(--m-ease);
+}
+
+.btn:active {
+	transform: translateY(1px);
+}
+
+.btn.btn-circle {
+	border-radius: 999px !important;
+}
+
+.btn-info,
+.btn-primary,
+.btn-custom,
+.btn-info.disabled,
+.btn-primary.disabled {
+	background: var(--m-accent) !important;
+	border-color: var(--m-accent) !important;
+	color: var(--m-accent-text) !important;
+}
+
+.btn-info:hover,
+.btn-primary:hover,
+.btn-custom:hover,
+.btn-info:focus,
+.btn-primary:focus {
+	background: color-mix(in srgb, var(--m-accent) 86%, #ffffff) !important;
+	border-color: color-mix(in srgb, var(--m-accent) 86%, #ffffff) !important;
+	box-shadow: 0 6px 18px -8px var(--m-accent-ring);
+}
+
+.btn-default,
+.btn-inverse,
+.btn-dark,
+.btn-secondary {
+	background: var(--m-raised) !important;
+	border: 1px solid var(--m-border-strong) !important;
+	color: var(--m-text) !important;
+}
+
+.btn-default:hover,
+.btn-inverse:hover,
+.btn-dark:hover {
+	background: var(--m-hover) !important;
+}
+
+.btn-success { background: var(--m-success) !important; border-color: var(--m-success) !important; }
+.btn-warning { background: var(--m-warning) !important; border-color: var(--m-warning) !important; }
+.btn-danger { background: var(--m-danger) !important; border-color: var(--m-danger) !important; }
+
+/* Outline buttons (table actions) become quiet ghost buttons */
+.btn-outline {
+	background: transparent !important;
+	box-shadow: inset 0 0 0 1px var(--m-border-strong) !important;
+	border: 0 !important;
+	color: var(--m-text-2) !important;
+}
+
+.btn-outline:hover {
+	background: var(--m-hover) !important;
+	color: var(--m-text) !important;
+}
+
+.btn-outline.btn-info:hover { color: var(--m-accent) !important; }
+.btn-outline.btn-danger:hover { color: var(--m-danger) !important; }
+.btn-outline.btn-success:hover { color: var(--m-success) !important; }
+
+/* ---------- Tables ---------- */
+.table,
+.table > thead,
+.table > tbody,
+.table > tfoot,
+.table > thead > tr,
+.table > tbody > tr,
+.table > thead > tr > th,
+.table > tbody > tr > td,
+table.dataTable,
+table.dataTable tbody tr,
+.dataTables_wrapper,
+.dataTables_scrollHead,
+.dataTables_scrollBody {
+	background: transparent !important;
+}
+
+.table {
+	color: var(--m-text-2);
+}
+
+.table > thead > tr > th,
+.dataTables_scrollHead th,
+.color-table.info-table thead th,
+.color-table.inverse-table thead th,
+.color-table.dark-table thead th,
+.color-table.primary-table thead th,
+table.dataTable thead th {
+	background: transparent !important;
+	color: var(--m-text-3) !important;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	border-bottom: 1px solid var(--m-border) !important;
+}
+
+.table > tbody > tr > td,
+.table > tbody > tr > th,
+.table > tfoot > tr > td,
+.table > thead > tr > td {
+	border-top: 1px solid var(--m-border) !important;
+	vertical-align: middle;
+}
+
+.table-hover > tbody > tr:hover,
+.table > tbody > tr:hover {
+	background: var(--m-hover) !important;
+}
+
+/* jsGrid (users, groups and other editable lists) */
+.jsgrid,
+.jsgrid-grid-header,
+.jsgrid-grid-body,
+.jsgrid-header-row,
+.jsgrid-header-row > th,
+.jsgrid-row,
+.jsgrid-alt-row,
+.jsgrid-row > td,
+.jsgrid-alt-row > td,
+.jsgrid-cell,
+.jsgrid-filter-row,
+.jsgrid-insert-row,
+.jsgrid-edit-row,
+.jsgrid-edit-row > .jsgrid-cell {
+	background: transparent !important;
+	border-color: var(--m-border) !important;
+}
+
+.jsgrid-header-row > th {
+	color: var(--m-text-3) !important;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.jsgrid-row > td,
+.jsgrid-alt-row > td {
+	color: var(--m-text-2);
+	border-top: 1px solid var(--m-border) !important;
+}
+
+.jsgrid-row:hover > td,
+.jsgrid-alt-row:hover > td,
+.jsgrid-selected-row > .jsgrid-cell {
+	background: var(--m-hover) !important;
+}
+
+.jsgrid-pager,
+.jsgrid-pager-page a,
+.jsgrid-pager-nav-button a {
+	color: var(--m-text-2);
+}
+
+.jsgrid-pager-current-page {
+	color: var(--m-accent);
+	font-weight: 700;
+}
+
+.table-striped > tbody > tr:nth-of-type(odd),
+.table-striped > tbody > tr:nth-of-type(2n+1) {
+	background: transparent !important;
+}
+
+/* ---------- Dropdowns, tooltips, popovers ---------- */
+.dropdown-menu,
+.mailbox,
+.popover {
+	background: var(--m-raised) !important;
+	border: 1px solid var(--m-border-strong) !important;
+	border-radius: var(--m-radius) !important;
+	box-shadow: var(--m-shadow-lg) !important;
+	padding: 6px;
+}
+
+.dropdown-menu > li > a,
+.dropdown-menu .mail-content h5 {
+	color: var(--m-text-2) !important;
+	border-radius: 8px;
+}
+
+.dropdown-menu > li > a:hover,
+.dropdown-menu > li > a:focus,
+.message-center a:hover {
+	background: var(--m-hover) !important;
+	color: var(--m-text) !important;
+}
+
+.dropdown-menu .divider {
+	background: var(--m-border);
+}
+
+.drop-title {
+	color: var(--m-text) !important;
+	border-bottom: 1px solid var(--m-border) !important;
+}
+
+.tooltip-inner {
+	background: var(--m-text);
+	color: var(--m-bg);
+	border-radius: 8px;
+	font-weight: 500;
+	padding: 6px 10px;
+}
+
+.tooltip.top .tooltip-arrow { border-top-color: var(--m-text); }
+.tooltip.bottom .tooltip-arrow { border-bottom-color: var(--m-text); }
+.tooltip.left .tooltip-arrow { border-left-color: var(--m-text); }
+.tooltip.right .tooltip-arrow { border-right-color: var(--m-text); }
+
+/* ---------- Popups (Magnific, Custombox, SweetAlert) ---------- */
+.mfp-bg {
+	background: rgba(3, 6, 12, 0.72) !important;
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
+	opacity: 1 !important;
+}
+
+.white-popup,
+.white-popup-block {
+	background: var(--m-card) !important;
+	color: var(--m-text-2);
+	border: 1px solid var(--m-border-strong);
+	border-radius: var(--m-radius-lg) !important;
+	box-shadow: var(--m-shadow-lg);
+}
+
+.white-popup h1,
+.white-popup-block h1 {
+	font-size: 22px;
+	font-weight: 650;
+	color: var(--m-text);
+	margin: 0 0 18px;
+}
+
+.mfp-close {
+	color: var(--m-text-2) !important;
+}
+
+.custombox-content > * {
+	background: var(--m-bg) !important;
+}
+
+.sweet-alert,
+.swal2-popup {
+	background: var(--m-card) !important;
+	border: 1px solid var(--m-border-strong);
+	border-radius: var(--m-radius-lg) !important;
+	box-shadow: var(--m-shadow-lg);
+}
+
+.sweet-alert h2,
+.swal2-title {
+	color: var(--m-text) !important;
+}
+
+.sweet-alert p,
+.swal2-content {
+	color: var(--m-text-2) !important;
+}
+
+/* ---------- Toast notifications ---------- */
+.jq-toast-single,
+.iziToast {
+	background: var(--m-raised) !important;
+	color: var(--m-text) !important;
+	border: 1px solid var(--m-border-strong) !important;
+	border-radius: var(--m-radius) !important;
+	box-shadow: var(--m-shadow-lg) !important;
+}
+
+/* ---------- Login ---------- */
+.login-register .login-sidebar {
+	background: var(--m-shell) !important;
+	border-left: 1px solid var(--m-border);
+	box-shadow: var(--m-shadow-lg);
+}
+
+.login-register .login-sidebar .white-box {
+	background: transparent !important;
+	border: 0 !important;
+	box-shadow: none !important;
+	animation: none;
+}
+
+/* ---------- Misc ---------- */
+.label {
+	border-radius: 999px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
+.label-info,
+.label-primary {
+	background: var(--m-accent-soft) !important;
+	color: var(--m-accent) !important;
+}
+
+.progress {
+	background: var(--m-raised);
+	border-radius: 999px;
+	box-shadow: none;
+}
+
+.progress-bar,
+.progress-bar-info {
+	background: var(--m-gradient) !important;
+}
+
+.list-group-item {
+	background: transparent;
+	border-color: var(--m-border);
+	color: var(--m-text-2);
+}
+
+.well {
+	background: var(--m-raised);
+	border: 1px solid var(--m-border);
+	border-radius: var(--m-radius);
+	box-shadow: none;
+}
+
+.alert {
+	border-radius: var(--m-radius);
+	border: 1px solid var(--m-border);
+}
+
+.bg-theme,
+.bg-theme-dark,
+.bg-org {
+	background: var(--m-gradient) !important;
+}
+
+/* Organizr wraps whole settings pages in a .panel.bg-org; keep those as normal cards */
+.panel.bg-org,
+.white-box.bg-org,
+.panel.bg-theme,
+.panel.bg-theme-dark {
+	background: var(--m-card) !important;
+}
+
+.switchery {
+	box-shadow: inset 0 0 0 1px var(--m-border-strong) !important;
+}
+
+/* Gentle entrance instead of Organizr's bouncy animations */
+@media (prefers-reduced-motion: no-preference) {
+	.white-box,
+	.panel {
+		animation: m-rise 0.25s var(--m-ease) both;
+	}
+}
+
+@keyframes m-rise {
+	from { opacity: 0; transform: translateY(4px); }
+	to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}
