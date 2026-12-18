@@ -235,9 +235,12 @@
 		markBadge(route.badge, route.name);
 	}
 
-	// Organizr aborts a request when it starts the same one again. If it had already been waiting
-	// this long, the app is too slow to ever answer before the next poll, so report that.
+	// Organizr aborts a request when it starts the same one again. If an automatic refresh replaced
+	// a request that had already been waiting this long, the app is too slow to ever answer before
+	// the next poll, so report that. Aborts caused by the user (a click or key, which also covers
+	// leaving the homepage) or by unloading are ignored.
 	var SLOW_MS = 8000;
+	var lastSent = {};
 
 	$(document).ajaxSend(function (event, xhr, settings) {
 		if (loading) {
@@ -246,6 +249,7 @@
 		settings.forkSentAt = Date.now();
 		var route = findRoute(settings);
 		if (route) {
+			lastSent[route.key] = settings.forkSentAt;
 			liveRegion(route.widget);
 		}
 	});
@@ -256,10 +260,18 @@
 			return;
 		}
 		if (xhr.statusText === 'abort') {
-			var waited = Date.now() - (settings.forkSentAt || Date.now());
-			if (waited >= SLOW_MS) {
-				fail(route, 'No answer after ' + Math.round(waited / 1000) + ' seconds; the request was replaced by the next refresh.');
+			var abortedAt = Date.now();
+			var waited = abortedAt - (settings.forkSentAt || abortedAt);
+			// Refresh timers run with no current event; user actions and unloads have one
+			if (waited < SLOW_MS || window.event) {
+				return;
 			}
+			// abortAll() runs right before the replacement request is sent
+			setTimeout(function () {
+				if ((lastSent[route.key] || 0) >= abortedAt && document.contains(route.widget)) {
+					fail(route, 'No answer after ' + Math.round(waited / 1000) + ' seconds; the request was replaced by the next refresh.');
+				}
+			}, 0);
 			return;
 		}
 		fail(route, errorText(xhr));
