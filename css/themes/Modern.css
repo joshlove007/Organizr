@@ -68,6 +68,11 @@ html[data-org-style="light"] {
 	--m-accent-solid: #2563eb;
 	--m-accent-soft: rgba(37, 99, 235, 0.10);
 	--m-accent-ring: rgba(37, 99, 235, 0.30);
+	/* Darker status colours so text in them stays readable on white (AA) */
+	--m-success: #15803d;
+	--m-warning: #b45309;
+	--m-danger: #b91c1c;
+	--m-info: #0369a1;
 	--m-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px -14px rgba(15, 23, 42, 0.18);
 	--m-shadow-lg: 0 24px 60px -24px rgba(15, 23, 42, 0.35);
 }
@@ -1062,6 +1067,32 @@ table.dataTable thead th {
 	border: 1px solid var(--m-border-strong) !important;
 	border-radius: var(--m-radius) !important;
 	box-shadow: var(--m-shadow-lg) !important;
+}
+
+/* iziToast's dark theme writes white text; follow the theme instead so light mode stays readable */
+.iziToast .iziToast-title,
+.jq-toast-single h2 {
+	color: var(--m-text) !important;
+}
+
+.iziToast .iziToast-message,
+.jq-toast-single {
+	color: var(--m-text-2) !important;
+}
+
+html[data-org-style="light"] .iziToast .iziToast-close {
+	filter: invert(1);
+}
+
+/* Widget and panel headings are written as white text for coloured headers, which Modern makes
+   neutral; in light mode that would be white on white */
+html[data-org-style="light"] h1.text-white,
+html[data-org-style="light"] h2.text-white,
+html[data-org-style="light"] h3.text-white,
+html[data-org-style="light"] h4.text-white,
+html[data-org-style="light"] h5.text-white,
+html[data-org-style="light"] .panel-heading .text-white {
+	color: var(--m-text) !important;
 }
 
 /* ---------- Login ---------- */
