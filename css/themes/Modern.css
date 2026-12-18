@@ -89,6 +89,7 @@ textarea,
 .dropdown-menu,
 .tooltip,
 .popover,
+.swal-modal,
 .sweet-alert,
 .swal2-popup {
 	font-family: var(--m-font) !important;
@@ -954,6 +955,14 @@ table.dataTable thead th {
 	background: var(--m-bg) !important;
 }
 
+/* Organizr ships SweetAlert 2.x (.swal-*); the older class names are kept for plugins */
+.swal-overlay {
+	background: rgba(3, 6, 12, 0.72);
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
+}
+
+.swal-modal,
 .sweet-alert,
 .swal2-popup {
 	background: var(--m-card) !important;
@@ -962,17 +971,30 @@ table.dataTable thead th {
 	box-shadow: var(--m-shadow-lg);
 }
 
+.swal-title,
 .sweet-alert h2,
 .swal2-title {
 	color: var(--m-text) !important;
 }
 
+.swal-text,
 .sweet-alert p,
 .swal2-content,
 .swal2-html-container {
 	color: var(--m-text-2) !important;
 }
 
+.swal-footer {
+	background: transparent;
+	border-top: 1px solid var(--m-border);
+}
+
+.swal-content {
+	padding: 0 20px;
+}
+
+.swal-content__input,
+.swal-content__textarea,
 .swal2-input,
 .swal2-textarea,
 .swal2-select,
@@ -981,6 +1003,55 @@ table.dataTable thead th {
 	color: var(--m-text) !important;
 	border: 1px solid var(--m-border-strong) !important;
 	border-radius: 10px !important;
+}
+
+.swal-content__input:focus,
+.swal-content__textarea:focus {
+	border-color: var(--m-accent) !important;
+	box-shadow: 0 0 0 3px var(--m-accent-soft);
+	outline: none;
+}
+
+.swal-button {
+	border-radius: 10px;
+	font-weight: 600;
+	background: var(--m-accent-solid);
+	color: var(--m-accent-text);
+}
+
+.swal-button:not([disabled]):hover {
+	background: var(--m-accent-solid);
+	filter: brightness(0.9);
+}
+
+.swal-button--cancel {
+	background: var(--m-raised);
+	color: var(--m-text);
+	border: 1px solid var(--m-border-strong);
+}
+
+.swal-button--cancel:not([disabled]):hover {
+	background: var(--m-raised);
+	filter: brightness(1.15);
+}
+
+.swal-button--danger {
+	background: var(--m-danger-solid);
+	color: #ffffff;
+}
+
+.swal-button--danger:not([disabled]):hover {
+	background: var(--m-danger-solid);
+}
+
+.swal-button:focus {
+	box-shadow: 0 0 0 3px var(--m-accent-ring);
+}
+
+.swal-icon--success:after,
+.swal-icon--success:before,
+.swal-icon--success__hide-corners {
+	background: var(--m-card);
 }
 
 /* ---------- Toast notifications ---------- */
