@@ -229,11 +229,13 @@
 		return { which: 1, ctrlKey: !!ctrl, shiftKey: false, altKey: false, metaKey: false, type: 'click' };
 	}
 
-	// Settings pages load after the Settings tab opens, so wait for each link to appear
-	function clickWhenReady(selector, done) {
+	// Settings pages load after the Settings tab opens, so wait for each link to appear. Only look
+	// inside the main pane's Settings container, not a copy that may be open in the split pane.
+	function clickWhenReady(scope, selector, done) {
 		var tries = 0;
 		(function attempt() {
-			var link = document.querySelector('a[href="' + selector + '"]');
+			var container = document.querySelector(scope);
+			var link = container && container.querySelector('a[href="' + selector + '"]');
 			if (link) {
 				link.click();
 				if (done) {
@@ -256,9 +258,10 @@
 			return;
 		}
 		tabActions(fakeEvent(false), item.tabId);
-		clickWhenReady(item.main, function () {
+		var scope = '#internal-' + item.tabId;
+		clickWhenReady(scope, item.main, function () {
 			if (item.sub) {
-				clickWhenReady(item.sub);
+				clickWhenReady(scope, item.sub);
 			}
 		});
 	}
@@ -320,6 +323,10 @@
 
 	function show() {
 		if (!window.activeInfo || !activeInfo.tabs) {
+			return;
+		}
+		// An editor popup keeps focus to itself, and Esc would close it (and lose unsaved changes)
+		if (document.querySelector('.mfp-wrap, .custombox-content')) {
 			return;
 		}
 		if (!root) {
