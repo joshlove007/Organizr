@@ -1,0 +1,25 @@
+# About this fork
+
+This is [joshlove007/Organizr](https://github.com/joshlove007/Organizr), a fork of [causefx/Organizr](https://github.com/causefx/Organizr). It adds SSO features and a more modern, easier-to-use interface, while still syncing cleanly from upstream (`.github/workflows/sync-upstream.yml` opens a PR when causefx publishes changes).
+
+## Rules that keep upstream syncs easy
+
+1. **New UI work goes in new files, not upstream ones.**
+   - Styles: `css/fork/*.css` (always loaded) or `css/themes/*.css` (a selectable theme).
+   - Scripts: `js/fork/*.js`.
+   - `index.php` loads every file in `css/fork/` and `js/fork/` automatically (two one-line hooks marked by the `forkFile` loops), so adding a feature never means editing `index.php` again.
+2. **Edit upstream files only to fix real bugs or wire in a feature,** and keep those edits small and self-contained.
+3. **Don't rename or move upstream settings keys.** Reorganizing settings screens is fine; the stored config keys stay the same so configs and upstream code keep working.
+4. **Fixes that would help everyone** should also be offered upstream as a PR to causefx/Organizr.
+
+## What the fork changes
+
+| Area | Where | Notes |
+|---|---|---|
+| OIDC sign-in (Entra ID, Authentik, Synology), per-provider groups, error and secret-expiry messages | `api/functions/oidc-functions.php`, `api/functions/auth-functions.php`, `api/v2/routes/sso.php`, `api/config/default.php` | |
+| SSO-first login page, local login collapsed, reset/register links | `api/pages/login.php`, `css/organizr.css` | |
+| Auth cookie on the parent domain, SSO into Jellyfin/Seerr across subdomains | `api/functions/sso-functions.php`, `js/jellyfin-sso-bridge.js`, `contrib/jellyfin/` | |
+| LDAP TLS and user lookup | `api/functions/auth-functions.php` | |
+| Update source pointed at this fork; Docker image `joshlove007/organizr` | `api/functions/update-functions.php`, `docker/`, `scripts/` | |
+| Repo tooling: CI, owner-approval check, upstream sync, Dependabot, security policy | `.github/`, `SECURITY.md` | |
+| Popups stay open when a text selection drag ends outside them | `js/fork/modal-drag-guard.js` | |
