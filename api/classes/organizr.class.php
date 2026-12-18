@@ -5164,6 +5164,17 @@ class Organizr
 				default:
 					$class = 'blue-bg';
 					$image = '';
+					// Fork: items without their own case above (Launcher, newer upstream items) are faded
+					// too when their homepage<Name>Enabled switch is off
+					$enabledKey = 'homepage' . substr($key, strlen('homepageOrder')) . 'Enabled';
+					foreach ($this->config as $configKey => $configValue) {
+						if (strcasecmp($configKey, $enabledKey) === 0) {
+							if (!$configValue) {
+								$class .= ' faded';
+							}
+							break;
+						}
+					}
 					break;
 			}
 			$homepageList .= '
